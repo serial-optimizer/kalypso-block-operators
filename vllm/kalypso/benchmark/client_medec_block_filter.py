@@ -117,7 +117,15 @@ def main() -> None:
         timeout=args.timeout,
     )
     elapsed = time.perf_counter() - started
-    response.raise_for_status()
+    try:
+        response.raise_for_status()
+    except requests.HTTPError:
+        print(
+            f"Semantic endpoint error ({response.status_code}): "
+            f"{response.text[:4000]}",
+            flush=True,
+        )
+        raise
     result = response.json()
     summary = summarize(result, load_labels(args.data_path), elapsed)
 

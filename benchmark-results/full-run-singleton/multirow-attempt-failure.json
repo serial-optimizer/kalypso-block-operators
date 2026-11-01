@@ -1,0 +1,31 @@
+{
+  "benchmark": "MEDEC full block-filter run",
+  "model_name": "meta-llama/Llama-3.2-1B-Instruct",
+  "input_rows": 1000,
+  "multirow_configuration": {
+    "max_rows": 4,
+    "max_prompt_tokens": 3072,
+    "max_output_tokens": 256,
+    "concurrency": 2,
+    "queue_capacity": 2
+  },
+  "failed_attempts": [
+    {
+      "query_id": "query-277180b470384994a2d6dec9079083e2",
+      "http_status": 502,
+      "error_detail": "Response body was not captured by the first client version.",
+      "prompt_tokens": 472983,
+      "decode_tokens": 16017
+    },
+    {
+      "query_id": "query-d5dbf74139e34a4299e4b726da436ecd",
+      "http_status": 502,
+      "error_detail": "Invalid block output for block b235: duplicate decision for row r939",
+      "prompt_tokens": 472983,
+      "decode_tokens": 16046
+    }
+  ],
+  "completed_singleton_run": "medec-block-filter-20261101T204348Z.json",
+  "limitation": "max_rows=1 completes the block protocol but does not measure multirow batching.",
+  "server_log": "logs/vllm-server.log"
+}

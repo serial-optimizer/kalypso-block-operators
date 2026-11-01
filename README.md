@@ -141,7 +141,7 @@ matching precompiled wheel. Use the `C.INSTANCE_ID:` form with this CLI:
 ```bash
 ssh -i ~/.ssh/epistemic-style-transfer-vast -p SSH_PORT \
   -o StrictHostKeyChecking=accept-new root@SSH_HOST \
-  'mkdir -p /workspace /workspace/hf-auth'
+  'mkdir -p /workspace /workspace/hf-auth /workspace/medec'
 tar --exclude=.venv --exclude=.deps --exclude=.pytest_cache \
   -czf /tmp/kalypso-vast.tar.gz -C "$PWD" .
 mkdir -p /tmp/kalypso-vast-upload
@@ -212,6 +212,37 @@ cd /workspace/kalypso
 source .venv/bin/activate
 python vllm/kalypso/benchmark/client_medec_block_filter.py
 ```
+
+For the full 1,000-row MEDEC CSV, extract it from `medec.zip`, upload it to the
+instance, and pass its path explicitly:
+
+```bash
+python - <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+
+with ZipFile(Path.home() / "Downloads/medec.zip") as archive:
+    member = "medec/MEDEC-TrainingSet-1000.csv"
+    Path("/tmp/MEDEC-TrainingSet-1000.csv").write_bytes(archive.read(member))
+PY
+scp -P SSH_PORT -i ~/.ssh/epistemic-style-transfer-vast \
+  /tmp/MEDEC-TrainingSet-1000.csv root@SSH_HOST:/workspace/medec/
+```
+
+The full CSV can be run through block execution with:
+
+```bash
+python vllm/kalypso/benchmark/client_medec_block_filter.py \
+  --data-path /workspace/medec/MEDEC-TrainingSet-1000.csv \
+  --results-dir benchmark-results/full-run \
+  --max-rows 1
+```
+
+In the recorded Llama 3.2 1B run, `max_rows=4` failed strict validation at
+block `b235` because the model repeated a row ID in its decisions. The
+singleton run completed all rows, but it does not measure multirow batching.
+See [`benchmark-results/full-run-singleton`](./benchmark-results/full-run-singleton)
+for the full response, server log, and failed multirow attempt details.
 
 Copy the result artifact and server log back before destroying the instance:
 

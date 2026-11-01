@@ -1,0 +1,8 @@
+{
+  "model": "Qwen/Qwen3-8B",
+  "vllm_version": "0.1.dev12396+g7c5e093a7",
+  "structured_outputs_backend": "xgrammar",
+  "hardware": "RTX 4000 SFF Ada Generation (20 GiB)",
+  "request": "Full 1,000-row MEDEC training CSV; max_rows=4, concurrency=2, queue_capacity=2",
+  "server_args": "--gpu-memory-utilization 0.90 --max-model-len 4096 --max-num-seqs 4 --attention-backend TRITON_ATTN"
+}

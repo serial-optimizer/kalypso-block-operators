@@ -95,6 +95,138 @@ VLLM_ENABLE_V1_MULTIPROCESSING=0 vllm serve \
 
 The example clients live in the benchmark directory[`vllm/kalypso/benchmark`](./vllm/kalypso/benchmark).
 
+### MEDEC block-filter benchmark on Vast.ai
+
+This runs only the MEDEC medical-error filter with block execution. It uses
+`meta-llama/Llama-3.2-1B-Instruct`, writes the complete response and a labeled
+accuracy summary under `benchmark-results/`, and downloads that result and the
+server log to the local checkout. The local `~/secure/huggingface/token` file
+is copied to the instance over SSH and is never placed in the repository or a
+command argument.
+
+Install and authenticate the [Vast.ai CLI](https://docs.vast.ai/cli/hello-world),
+then register the SSH key you want to use if it is not already registered:
+
+```bash
+vastai show user
+vastai create ssh-key ~/.ssh/epistemic-style-transfer-vast.pub
+```
+
+Search verified, rentable GPUs by hourly price. `compute_cap>=700` filters out
+older GPUs unsupported by current vLLM; at least 8 GiB of VRAM is sufficient
+for the 1B model:
+
+```bash
+vastai search offers \
+  'gpu_ram>=8 num_gpus=1 reliability>0.98 verified=true rentable=true compute_cap>=700' \
+  --on-demand --order dph_total --limit 10 --raw
+```
+
+Choose the cheapest compatible offer with enough `disk_space` (50 GiB is a
+reasonable starting point). Create the instance using the PyTorch CUDA image
+and direct SSH access:
+
+```bash
+vastai create instance OFFER_ID \
+  --image pytorch/pytorch:2.9.0-cuda12.8-cudnn9-runtime \
+  --disk 50 --ssh --direct --label kalypso-medec-block-filter
+```
+
+Wait for `vastai show instance INSTANCE_ID` to report `running`, connect once
+to create the transfer directories, then prepare a source archive without
+local environments or build caches and copy it to the instance. Keep Git
+metadata in the archive because the editable build uses it to select a
+matching precompiled wheel. Use the `C.INSTANCE_ID:` form with this CLI:
+
+```bash
+ssh -i ~/.ssh/epistemic-style-transfer-vast -p SSH_PORT \
+  -o StrictHostKeyChecking=accept-new root@SSH_HOST \
+  'mkdir -p /workspace /workspace/hf-auth'
+tar --exclude=.venv --exclude=.deps --exclude=.pytest_cache \
+  -czf /tmp/kalypso-vast.tar.gz -C "$PWD" .
+mkdir -p /tmp/kalypso-vast-upload
+mv /tmp/kalypso-vast.tar.gz /tmp/kalypso-vast-upload/
+vastai copy local:/tmp/kalypso-vast-upload/ C.INSTANCE_ID:/workspace/ \
+  --identity ~/.ssh/epistemic-style-transfer-vast
+```
+
+On the instance, extract the source and install the dependencies from the
+README and the precomputed build command from `PRECOMPUTE.md`:
+
+```bash
+mkdir -p /workspace/kalypso
+tar -xzf /workspace/kalypso-vast.tar.gz -C /workspace/kalypso
+cd /workspace/kalypso
+git config --global --add safe.directory /workspace/kalypso
+python -m venv .venv
+source .venv/bin/activate
+apt-get update && apt-get install -y build-essential
+python -m pip install --upgrade pip setuptools wheel ninja cmake packaging uv
+uv pip install -r requirements/build.txt
+uv pip install -r requirements/common.txt
+VLLM_USE_PRECOMPILED=1 uv pip install --editable . --no-build-isolation
+```
+
+Transfer the gated-model token using a private temporary directory. Run these
+commands locally, substituting the instance ID; then use SSH to move the token
+into Hugging Face's standard cache location and remove the transfer copy:
+
+```bash
+install -d -m 700 /tmp/kalypso-hf-auth
+install -m 600 ~/secure/huggingface/token /tmp/kalypso-hf-auth/token
+vastai copy local:/tmp/kalypso-hf-auth/ C.INSTANCE_ID:/workspace/hf-auth/ \
+  --identity ~/.ssh/epistemic-style-transfer-vast
+rm -rf /tmp/kalypso-hf-auth
+ssh -i ~/.ssh/epistemic-style-transfer-vast -p SSH_PORT \
+  -o StrictHostKeyChecking=accept-new root@SSH_HOST \
+  'mkdir -p ~/.cache/huggingface && install -m 600 /workspace/hf-auth/token ~/.cache/huggingface/token && rm -rf /workspace/hf-auth'
+```
+
+Start vLLM on the instance. Keep the server log so it can be downloaded with
+the benchmark output:
+
+```bash
+cd /workspace/kalypso
+source .venv/bin/activate
+mkdir -p logs benchmark-results
+VLLM_ENABLE_V1_MULTIPROCESSING=0 nohup vllm serve \
+  --model meta-llama/Llama-3.2-1B-Instruct \
+  --tensor-parallel-size 1 \
+  --gpu-memory-utilization 0.8 \
+  --enable-prefix-caching \
+  --max-model-len 4096 \
+  --attention-backend TRITON_ATTN \
+  --port 8003 > logs/vllm-server.log 2>&1 &
+for attempt in $(seq 1 120); do
+  if curl -fsS http://localhost:8003/v1/models >/dev/null; then break; fi
+  sleep 5
+done
+curl -fsS http://localhost:8003/v1/models >/dev/null
+```
+
+Run the filter-only client (all 10 records in the checked-in MEDEC sample are
+used by default):
+
+```bash
+cd /workspace/kalypso
+source .venv/bin/activate
+python vllm/kalypso/benchmark/client_medec_block_filter.py
+```
+
+Copy the result artifact and server log back before destroying the instance:
+
+```bash
+vastai copy C.INSTANCE_ID:/workspace/kalypso/benchmark-results/ local:./benchmark-results/ \
+  --identity ~/.ssh/epistemic-style-transfer-vast
+vastai copy C.INSTANCE_ID:/workspace/kalypso/logs/ local:./benchmark-results/logs/ \
+  --identity ~/.ssh/epistemic-style-transfer-vast
+vastai destroy instance INSTANCE_ID
+```
+
+Destroy the instance even after a failed run; storage and GPU charges accrue
+while it remains rented. The client accepts `--endpoint`, `--data-path`,
+`--results-dir`, and block-size/concurrency options for other setups.
+
 For detailed information on the experiment setup, please refer to the paper.
 
 Full benchmark datasets are available as zip files on

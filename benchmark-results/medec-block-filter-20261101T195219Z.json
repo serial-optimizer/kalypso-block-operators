@@ -1,0 +1,262 @@
+{
+  "benchmark": "MEDEC block filter only",
+  "request": {
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct",
+    "data_path": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/MEDEC-TrainingSet-1000.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 3072,
+            "max_output_tokens": 256,
+            "concurrency": 2,
+            "queue_capacity": 2
+          }
+        }
+      }
+    ]
+  },
+  "summary": {
+    "request_id": "487d626b2de3432cae6e48554888411c",
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct",
+    "input_rows": 10,
+    "output_rows": 6,
+    "latency_sec": 3.745,
+    "client_elapsed_sec": 3.755,
+    "accuracy": 0.3,
+    "confusion_matrix": {
+      "true_positive": 3,
+      "false_positive": 3,
+      "true_negative": 0,
+      "false_negative": 4
+    },
+    "block_stats": {
+      "query_id": "query-652d32bbdcba49708558891b0833a8d6",
+      "input_rows": 10,
+      "output_rows": 6,
+      "input_envelopes": 3,
+      "output_envelopes": 3,
+      "evaluated_blocks": 3,
+      "empty_blocks_bypassed": 0,
+      "fit_splits": 0,
+      "singleton_blocks": 0,
+      "final_tails": 1,
+      "calls_submitted": 3,
+      "calls_completed": 3,
+      "calls_failed": 0,
+      "prompt_tokens": 5344,
+      "reserved_output_tokens": 768,
+      "actual_prompt_tokens": 5344,
+      "actual_output_tokens": 187,
+      "request_wall_seconds": 6.992091577500105,
+      "admission_wait_seconds": 2.258550375699997e-05,
+      "queue_wait_seconds": 3.0403140811249614,
+      "queue_peak": {
+        "0": 2
+      },
+      "stage_started": {
+        "0": 2201439.734597029
+      },
+      "stage_last_finish": {
+        "0": 2201443.372605947
+      },
+      "finish_reasons": {
+        "stop": 3
+      },
+      "peak_estimated_outstanding_reservation_bytes": 153649152,
+      "first_final_survivor_seconds": 3.0811096518300474
+    }
+  },
+  "response": {
+    "request_id": "487d626b2de3432cae6e48554888411c",
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct",
+    "data_path": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/MEDEC-TrainingSet-1000.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 3072,
+            "max_output_tokens": 256,
+            "concurrency": 2,
+            "queue_capacity": 2
+          }
+        }
+      }
+    ],
+    "blocking": null,
+    "num_output_rows": 6,
+    "latency_sec": 3.745,
+    "results": [
+      {
+        "idx": 0,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-0\n\nClinical note:\nA 53-year-old man comes to the physician because of a 1-day history of fever and chills, severe malaise, and cough with yellow-green sputum. He works as a commercial fisherman on Lake Superior. Current medications include metoprolol and warfarin. His temperature is 38.5 C (101.3 F), pulse is 96/min, respirations are 26/min, and blood pressure is 98/62 mm Hg. Examination shows increased fremitus and bronchial breath sounds over the right middle lung field. After reviewing imaging, the causal pathogen was determined to be Haemophilus influenzae. An x-ray of the chest showed consolidation of the right upper lobe.\n\nNumbered sentences:\n0 A 53-year-old man comes to the physician because of a 1-day history of fever and chills, severe malaise, and cough with yellow-green sputum.\n1 He works as a commercial fisherman on Lake Superior.\n2 Current medications include metoprolol and warfarin.\n3 His temperature is 38.5 C (101.3 F), pulse is 96/min, respirations are 26/min, and blood pressure is 98/62 mm\n4 Hg.\n5 Examination shows increased fremitus and bronchial breath sounds over the right middle lung field.\n6 After reviewing imaging, the causal pathogen was determined to be Haemophilus influenzae.\n7 An x-ray of the chest showed consolidation of the right upper lobe.\n  }\n"
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b0"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 2,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-10\n\nClinical note:\nA 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months. Over the past 10 days, he has had low-grade fevers and night sweats. He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago. He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions. He does not use illicit drugs. The patient takes no medications. He appears weak. His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64 mm Hg. The lungs are clear to auscultation. A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space. Culture reports indicate the presence of streptococcus gallolyticus. There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n\nNumbered sentences:\n0 A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.\n1 Over the past 10 days, he has had low-grade fevers and night sweats.\n2 He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago.\n3 He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions.\n4 He does not use illicit drugs.\n5 The patient takes no medications.\n6 He appears weak.\n7 His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64\n8 mm\n9 Hg.\n10 The lungs are clear to auscultation.\n11 A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space.\n12 Culture reports indicate the presence of streptococcus gallolyticus.\n13 There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n  }\n"
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b0"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 3,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-11\n\nClinical note:\nA 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months. Over the past 10 days, he has had low-grade fevers and night sweats. He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago. He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions. He does not use illicit drugs. The patient takes no medications. He appears weak. His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64 mm Hg. The lungs are clear to auscultation. A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space. There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers. Streptococcus sanguinis is seen on smear.\n\nNumbered sentences:\n0 A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.\n1 Over the past 10 days, he has had low-grade fevers and night sweats.\n2 He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago.\n3 He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions.\n4 He does not use illicit drugs.\n5 The patient takes no medications.\n6 He appears weak.\n7 His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64\n8 mm\n9 Hg.\n10 The lungs are clear to auscultation.\n11 A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space.\n12 There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n13 Streptococcus sanguinis is seen on smear.\n  }\n"
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b0"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 4,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-12\n\nClinical note:\nTwo days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain. The wound is swollen. He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings. He works on a farm on the outskirts of the city. He appears anxious. His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg. Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh. The skin over the thigh appears darker than the skin on the lower leg. There are multiple blisters around the wound. Light palpation around the wound causes severe pain; crepitus is present. Patient has a Rhizopus oryzae infection.\n\nNumbered sentences:\n0 Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm\n6 Hg.\n7 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n8 The skin over the thigh appears darker than the skin on the lower leg.\n9 There are multiple blisters around the wound.\n10 Light palpation around the wound causes severe pain; crepitus is present.\n11 Patient has a Rhizopus oryzae infection.\n  }\n"
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b1"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 6,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-19\n\nClinical note:\nA 47-year-old woman comes to the emergency department because of worsening pain, discoloration, and swelling of her right hand. Two days ago, she was camping outdoors in Texas with her two young children. She was awoken in the middle of the night by \u00e2\u20ac\u0153something crawling on my hand.\u00e2\u20ac\u009d The following morning, she saw a wound on her hand that was initially painless, but over the next several hours she noticed reddening and blistering. Yesterday, the lesion turned blue with a blackish discoloration at the center. Her temperature is 38 C (100.4 F), pulse is 83/min, and blood pressure is 128/84 mm Hg. Physical examination shows a bluish plaque with a central area of necrosis surrounded by a rim of erythema at the dorsum of the right hand. A brown recluse spider bite is responsible for the patient's condition.\n\nNumbered sentences:\n0 A 47-year-old woman comes to the emergency department because of worsening pain, discoloration, and swelling of her right hand.\n1 Two days ago, she was camping outdoors in Texas with her two young children.\n2 She was awoken in the middle of the night by \u00e2\u20ac\u0153something crawling on my hand.\u00e2\u20ac\u009d\n3 The following morning, she saw a wound on her hand that was initially painless, but over the next several hours she noticed reddening and blistering.\n4 Yesterday, the lesion turned blue with a blackish discoloration at the center.\n5 Her temperature is 38 C (100.4 F), pulse is 83/min, and\n6 blood pressure is 128/84 mm\n7 Hg.\n8 Physical examination shows a bluish plaque with a central area of necrosis surrounded by a rim of erythema at the dorsum of the right hand.\n9 A brown recluse spider bite is responsible for the patient's condition.\n  }\n"
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b1"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 8,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-30\n\nClinical note:\nA previously healthy 5-year-old boy is brought to the physician because of increasing weakness and a retroauricular rash that started 2 days ago. The rash spread rapidly and involves the trunk and extremities. Last week, he had a mild sore throat, pink eyes, and a headache. His family recently immigrated from Ethiopia. His immunization status is unknown. The patient appears severely ill. His temperature is 38.5 C (101.3 F). Examination shows tender postauricular and suboccipital lymphadenopathy. There is a nonconfluent, maculopapular rash over the torso and extremities. The patient is infected with togavirus.\n\nNumbered sentences:\n0 A previously healthy 5-year-old boy is brought to the physician because of increasing weakness and a retroauricular rash that started 2 days ago.\n1 The rash spread rapidly and involves the trunk and extremities.\n2 Last week, he had a mild sore throat, pink eyes, and a headache.\n3 His family recently immigrated from Ethiopia.\n4 His immunization status is unknown.\n5 The patient appears severely ill.\n6 His temperature is 38.5 C (101.3 F).\n7 Examination shows tender postauricular and suboccipital lymphadenopathy.\n8 There is a nonconfluent, maculopapular rash over the torso and extremities.\n9 The patient is infected with togavirus.\n  }\n"
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b2"
+            }
+          }
+        ]
+      }
+    ],
+    "block_stats": {
+      "query_id": "query-652d32bbdcba49708558891b0833a8d6",
+      "input_rows": 10,
+      "output_rows": 6,
+      "input_envelopes": 3,
+      "output_envelopes": 3,
+      "evaluated_blocks": 3,
+      "empty_blocks_bypassed": 0,
+      "fit_splits": 0,
+      "singleton_blocks": 0,
+      "final_tails": 1,
+      "calls_submitted": 3,
+      "calls_completed": 3,
+      "calls_failed": 0,
+      "prompt_tokens": 5344,
+      "reserved_output_tokens": 768,
+      "actual_prompt_tokens": 5344,
+      "actual_output_tokens": 187,
+      "request_wall_seconds": 6.992091577500105,
+      "admission_wait_seconds": 2.258550375699997e-05,
+      "queue_wait_seconds": 3.0403140811249614,
+      "queue_peak": {
+        "0": 2
+      },
+      "stage_started": {
+        "0": 2201439.734597029
+      },
+      "stage_last_finish": {
+        "0": 2201443.372605947
+      },
+      "finish_reasons": {
+        "stop": 3
+      },
+      "peak_estimated_outstanding_reservation_bytes": 153649152,
+      "first_final_survivor_seconds": 3.0811096518300474
+    }
+  }
+}

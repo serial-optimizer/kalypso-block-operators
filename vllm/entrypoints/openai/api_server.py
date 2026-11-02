@@ -719,14 +719,22 @@ async def semantic_query(
             else:
                 outputs.append({"op": "unknown", "value": item})
 
-        results.append(
-            {
-                "idx": getattr(ctx.state, "idx", None),
-                "input_context": getattr(ctx.input, "data", None),
-                "right_input_context": getattr(ctx.input, "right_data", None),
-                "outputs": outputs,
-            }
-        )
+        row = {
+            "idx": getattr(ctx.state, "idx", None),
+            "input_context": getattr(ctx.input, "data", None),
+            "right_input_context": getattr(ctx.input, "right_data", None),
+            "outputs": outputs,
+        }
+        block_metadata = getattr(ctx, "block_metadata", None)
+        if block_metadata is not None:
+            row.update(
+                {
+                    "row_id": block_metadata.row_id,
+                    "lineage": block_metadata.lineage,
+                    "right_input_context": block_metadata.right_input_context,
+                }
+            )
+        results.append(row)
 
     elapsed = asyncio.get_running_loop().time() - started
     return {

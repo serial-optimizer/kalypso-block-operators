@@ -2,8 +2,8 @@
 
 Status: approved; implementation in progress (2026-11-02).
 
-Implementation progress: increments 1–3 are implemented; unary composition and
-public planner/API integration remain to be completed.
+Implementation progress: increments 1–6 are implemented; stage diagnostics,
+benchmark tooling, and serving validation remain to be completed.
 
 Parent: [block operators high-level plan](BLOCK_OPERATORS_PLAN.md). Foundations: [block filter design](BLOCK_FILTER_DESIGN.md) and [block map design](BLOCK_MAP_DESIGN.md), including their current implementation decisions.
 

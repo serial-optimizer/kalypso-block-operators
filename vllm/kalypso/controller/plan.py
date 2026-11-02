@@ -1,5 +1,6 @@
 import random
 from itertools import count
+from pathlib import Path
 
 from vllm.kalypso.sem_ops import OpBehavior, OpName, ops
 from vllm.kalypso.query import Query
@@ -12,6 +13,8 @@ from .block_plan import BlockPlan, compile_block_plan
 from vllm.kalypso.blocks.errors import BlockConfigurationError
 from vllm.kalypso.execution.block_execution import execute_block_chain
 from vllm.kalypso.blocks.protocol import BlockRuntime
+from vllm.kalypso.blocks.join_rows import snapshot_right_contexts
+from vllm.kalypso.sem_ops.block_join import BlockJoin
 
 class SemanticPlan:
     ESTIMATED_CTX_SAMPLE_SIZE = 100
@@ -580,7 +583,43 @@ class SemanticPlan:
         )
         for operator in plan.operators:
             operator.preflight(runtime)
-        contexts = list(data._data_source(raw_request, query.data_path, self.executor))
+
+        right_rows_by_position = {}
+        right_contexts_by_id = {}
+        joins = [operator for operator in plan.operators if isinstance(operator, BlockJoin)]
+        if joins:
+            left_path = Path(query.data_path)
+            self._validate_block_relation_path(left_path, None)
+        for join in joins:
+            right_path = Path(join.config.right_table)
+            self._validate_block_relation_path(right_path, join.position)
+            try:
+                right_contexts = list(
+                    data._data_source(raw_request, str(right_path), self.executor)
+                )
+                right_rows, contexts_by_id = snapshot_right_contexts(
+                    right_contexts, join.position
+                )
+            except BlockConfigurationError:
+                raise
+            except Exception as exc:
+                raise BlockConfigurationError(
+                    "could not load or snapshot the block join right relation",
+                    join.position,
+                ) from exc
+            right_rows_by_position[join.position] = right_rows
+            right_contexts_by_id.update(contexts_by_id)
+
+        try:
+            contexts = list(
+                data._data_source(raw_request, query.data_path, self.executor)
+            )
+        except Exception as exc:
+            if not joins:
+                raise
+            raise BlockConfigurationError(
+                "could not load the block join left relation", joins[0].position
+            ) from exc
         block_ids = count()
 
         def new_block_id(parent_block_id):
@@ -592,4 +631,18 @@ class SemanticPlan:
             runtime,
             new_block_id,
             query_id=getattr(query, "query_id", None),
+            right_rows_by_position=right_rows_by_position,
+            right_contexts_by_id=right_contexts_by_id,
         )
+
+    @staticmethod
+    def _validate_block_relation_path(path: Path, operator_position: int | None) -> None:
+        if not path.exists():
+            raise BlockConfigurationError("block relation path does not exist", operator_position)
+        if path.is_file() and path.suffix.lower() not in {".csv", ".json"}:
+            raise BlockConfigurationError(
+                "block relations support CSV, JSON, or a directory of text files",
+                operator_position,
+            )
+        if not path.is_file() and not path.is_dir():
+            raise BlockConfigurationError("block relation path is not a file or directory", operator_position)

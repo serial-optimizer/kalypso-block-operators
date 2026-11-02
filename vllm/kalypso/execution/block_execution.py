@@ -85,6 +85,7 @@ async def execute_block_chain(
     stats: BlockExecutionStats | None = None,
     query_id: str | None = None,
     right_rows_by_position: dict[int, tuple[BlockRow, ...]] | None = None,
+    right_contexts_by_id: dict[str, object] | None = None,
 ) -> BlockExecutionResult:
     """Run bounded unary and join stages and adapt the final rows."""
     stats = stats or BlockExecutionStats()
@@ -489,6 +490,8 @@ async def execute_block_chain(
                             {
                                 "left_row_id": row.lineage.left_row_id,
                                 "right_row_id": row.lineage.right_row_id,
+                                "left_idx": row.lineage.left_idx,
+                                "right_idx": row.lineage.right_idx,
                                 "tile_id": result.tile.tile_id,
                             },
                             batch.envelope.block_id,
@@ -607,6 +610,25 @@ async def execute_block_chain(
                     }
                 }
             context.output.append(entry)
+        if row.lineage is not None:
+            from vllm.kalypso.context import BlockResultMetadata
+
+            right_context = (right_contexts_by_id or {}).get(row.lineage.right_row_id)
+            context.block_metadata = BlockResultMetadata(
+                row_id=row.row_id,
+                lineage={
+                    "join_position": row.lineage.join_position,
+                    "left_row_id": row.lineage.left_row_id,
+                    "right_row_id": row.lineage.right_row_id,
+                    "left_idx": row.lineage.left_idx,
+                    "right_idx": row.lineage.right_idx,
+                },
+                right_input_context=(
+                    copy.deepcopy(right_context.input.data)
+                    if right_context is not None
+                    else []
+                ),
+            )
         output_contexts.append(context)
     stats.output_rows = len(output_contexts)
     return BlockExecutionResult(output_contexts, stats)

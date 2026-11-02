@@ -4,16 +4,23 @@ import re
 from types import SimpleNamespace
 
 from vllm.kalypso.blocks.config import BlockJoinConfig
+from vllm.kalypso.blocks.config import BlockFilterConfig, BlockMapConfig
 from vllm.kalypso.blocks.join_rows import snapshot_right_contexts
 from vllm.kalypso.blocks.protocol import BlockRuntime
 from vllm.kalypso.controller.block_plan import BlockPlan
 from vllm.kalypso.execution.block_execution import execute_block_chain
 from vllm.kalypso.sem_ops.block_join import BlockJoin
+from vllm.kalypso.sem_ops.block_filter import BlockFilter
+from vllm.kalypso.sem_ops.block_map import BlockMap
 
 
 class RecordingTokenizer:
+    def __init__(self):
+        self.history = []
+
     def apply_chat_template(self, messages, **kwargs):
         self.messages = messages
+        self.history.append(messages)
         return list(range(1, len(json.dumps(messages)) // 20 + 2))
 
 
@@ -32,6 +39,39 @@ class AllMatchExecutor:
             request_id=f"join-{len(self.calls)}",
             finish_reason="stop",
             usage={"prompt_tokens": len(kwargs["prompt_token_ids"]), "completion_tokens": width},
+        )
+
+
+class CompositionExecutor:
+    def __init__(self):
+        self.calls = []
+        self.prompts = []
+
+    async def complete_tokens(self, **kwargs):
+        self.calls.append(kwargs)
+        regex = kwargs["output_regex"]
+        self.prompts.append(json.dumps(kwargs["prompt_token_ids"]))
+        if "[01]{" in regex:
+            left_ids = [line.split(":", 1)[0] for line in regex.split(r"\n")]
+            if left_ids[-1] == "?":
+                left_ids.pop()
+            width = int(re.search(r"\[01\]\{(\d+)\}", regex).group(1))
+            text = "\n".join(f"{row_id}: {'1' * width}" for row_id in left_ids)
+        elif "[^" in regex:
+            row_ids = [line.split(": ", 1)[0] for line in regex.split(r"\n")]
+            if row_ids[-1] == "?":
+                row_ids.pop()
+            text = "\n".join(f"{row_id}: explanation for {row_id}" for row_id in row_ids)
+        else:
+            row_ids = [line.split(": ", 1)[0] for line in regex.split(r"\n")]
+            if row_ids[-1] == "?":
+                row_ids.pop()
+            text = "\n".join(f"{row_id}: TRUE" for row_id in row_ids)
+        return SimpleNamespace(
+            text=text,
+            request_id=f"composition-{len(self.calls)}",
+            finish_reason="stop",
+            usage={"prompt_tokens": len(kwargs["prompt_token_ids"]), "completion_tokens": 4},
         )
 
 
@@ -66,7 +106,7 @@ def test_join_stage_tiles_concurrently_and_returns_stably_ordered_pairs():
     join = BlockJoin(config, 0)
     contexts = [context(f"left {index}", 5) for index in range(3)]
     right_contexts = [context(f"right {index}", index) for index in range(3)]
-    right_rows, _ = snapshot_right_contexts(right_contexts, 0)
+    right_rows, right_context_map = snapshot_right_contexts(right_contexts, 0)
     executor = AllMatchExecutor()
     runtime = BlockRuntime(
         executor,
@@ -92,6 +132,7 @@ def test_join_stage_tiles_concurrently_and_returns_stably_ordered_pairs():
             runtime,
             new_block_id,
             right_rows_by_position={0: right_rows},
+            right_contexts_by_id=right_context_map,
         )
     )
 
@@ -103,8 +144,216 @@ def test_join_stage_tiles_concurrently_and_returns_stably_ordered_pairs():
         for right_index in range(3)
     ]
     assert [row.state.idx for row in result.contexts] == [5] * 9
+    assert [row.block_metadata.row_id for row in result.contexts] == [
+        f"j0_r{left_index}_j0r{right_index}"
+        for left_index in range(3)
+        for right_index in range(3)
+    ]
+    assert result.contexts[0].block_metadata.lineage["right_idx"] == 0
+    assert result.contexts[0].block_metadata.right_input_context[0]["content"] == "right 0"
     assert all("LEFT ROW" in row.input.data[0]["content"] for row in result.contexts)
     assert result.stats.operator_stats["0:BlockJoin"]["candidate_pairs"] == 9
     assert result.stats.operator_stats["0:BlockJoin"]["matched_pairs"] == 9
     assert result.stats.operator_stats["0:BlockJoin"]["emitted_blocks"] == 5
     assert result.stats.operator_stats["0:BlockJoin"]["tile_queue_peak"] <= 1
+
+
+def test_filter_join_map_filter_keeps_row_history_and_lineage_composed():
+    first_filter = BlockFilter(
+        BlockFilterConfig.model_validate(
+            {"prompt": "first filter", "execution": "block"}
+        ),
+        0,
+    )
+    join = BlockJoin(
+        BlockJoinConfig.model_validate(
+            {
+                "instruction": "join predicate",
+                "right_table": "right.csv",
+                "execution": "block",
+                "block": {"max_left_rows": 2, "max_right_rows": 2},
+            }
+        ),
+        1,
+    )
+    map_op = BlockMap(
+        BlockMapConfig.model_validate(
+            {"prompt": "explain the match", "execution": "block"}
+        ),
+        2,
+    )
+    last_filter = BlockFilter(
+        BlockFilterConfig.model_validate(
+            {"prompt": "final filter", "execution": "block"}
+        ),
+        3,
+    )
+    contexts = [context("left A", 12), context("left B", 12)]
+    right_contexts = [context("right X", 30), context("right Y", 31)]
+    right_rows, _ = snapshot_right_contexts(right_contexts, 1)
+    executor = CompositionExecutor()
+    tokenizer = RecordingTokenizer()
+    result = asyncio.run(
+        execute_block_chain(
+            BlockPlan((first_filter, join, map_op, last_filter)),
+            contexts,
+            BlockRuntime(
+                executor,
+                object(),
+                tokenizer=tokenizer,
+                max_model_len=8192,
+                bytes_per_token=4,
+                kv_capacity_bytes=100_000,
+            ),
+            lambda parent: f"block-{parent or 'source'}-{len(executor.calls)}",
+            right_rows_by_position={1: right_rows},
+        )
+    )
+
+    assert len(result.contexts) == 4
+    assert all(
+        [next(iter(entry)) for entry in row.output] == [
+            "SemFilter",
+            "SemJoin",
+            "SemMap",
+            "SemFilter",
+        ]
+        for row in result.contexts
+    )
+    assert [row.state.idx for row in result.contexts] == [12] * 4
+    assert all("RIGHT ROW" in row.input.data[0]["content"] for row in result.contexts)
+    assert all(row.input.data[-1]["content"].startswith("explanation for ") for row in result.contexts)
+    assert result.stats.operator_stats["1:BlockJoin"]["matched_pairs"] == 4
+    map_prompt = json.dumps(tokenizer.history[2])
+    assert "LEFT ROW r0" in map_prompt or "LEFT ROW r1" in map_prompt
+    assert "RIGHT ROW j1r0" in map_prompt
+
+
+def test_three_stage_pipeline_overlaps_using_event_controlled_requests():
+    class EventTokenizer:
+        def __init__(self):
+            self.history = []
+
+        def apply_chat_template(self, messages, **kwargs):
+            self.history.append(messages)
+            if "Join predicate:" in messages[1]["content"]:
+                marker = 2
+            elif "Predicate: first stage" in messages[1]["content"]:
+                marker = 1
+            else:
+                marker = 3
+            return [marker, len(json.dumps(messages))]
+
+    class OverlapExecutor:
+        def __init__(self):
+            self.first_r0_started = asyncio.Event()
+            self.first_r0_finished = asyncio.Event()
+            self.join_r1_started = asyncio.Event()
+            self.slow_join_started = asyncio.Event()
+            self.slow_join_finished = asyncio.Event()
+            self.final_filter_started = asyncio.Event()
+            self.release_first_r0 = asyncio.Event()
+            self.release_slow_join = asyncio.Event()
+
+        async def complete_tokens(self, **kwargs):
+            regex = kwargs["output_regex"]
+            stage = kwargs["prompt_token_ids"][0]
+            if stage == 2:
+                left_id = regex.split(":", 1)[0]
+                if left_id == "r2":
+                    self.slow_join_started.set()
+                    await self.release_slow_join.wait()
+                    self.slow_join_finished.set()
+                elif left_id == "r1":
+                    self.join_r1_started.set()
+                return SimpleNamespace(
+                    text=f"{left_id}: 1",
+                    request_id=f"join-{left_id}",
+                    finish_reason="stop",
+                    usage={},
+                )
+
+            row_id = regex.split(": ", 1)[0]
+            if stage == 1:
+                if row_id == "r0":
+                    self.first_r0_started.set()
+                    await self.release_first_r0.wait()
+                    self.first_r0_finished.set()
+                return SimpleNamespace(
+                    text=f"{row_id}: TRUE",
+                    request_id=f"first-{row_id}",
+                    finish_reason="stop",
+                    usage={},
+                )
+
+            self.final_filter_started.set()
+            return SimpleNamespace(
+                text=f"{row_id}: TRUE",
+                request_id=f"last-{row_id}",
+                finish_reason="stop",
+                usage={},
+            )
+
+    first = BlockFilter(
+        BlockFilterConfig.model_validate(
+            {
+                "prompt": "first stage",
+                "execution": "block",
+                "block": {"max_rows": 1, "concurrency": 3, "queue_capacity": 1},
+            }
+        ),
+        0,
+    )
+    join = BlockJoin(
+        BlockJoinConfig.model_validate(
+            {
+                "instruction": "join",
+                "right_table": "right.csv",
+                "execution": "block",
+                "block": {"max_left_rows": 1, "max_right_rows": 1, "concurrency": 2},
+            }
+        ),
+        1,
+    )
+    final = BlockFilter(
+        BlockFilterConfig.model_validate(
+            {"prompt": "last stage", "execution": "block", "block": {"max_rows": 1}}
+        ),
+        2,
+    )
+    contexts = [context(f"left {index}", index) for index in range(3)]
+    right_rows, _ = snapshot_right_contexts([context("right", 99)], 1)
+    tokenizer = EventTokenizer()
+    executor = OverlapExecutor()
+
+    async def run_and_check():
+        task = asyncio.create_task(
+            execute_block_chain(
+                BlockPlan((first, join, final)),
+                contexts,
+                BlockRuntime(
+                    executor,
+                    object(),
+                    tokenizer=tokenizer,
+                    max_model_len=4096,
+                    bytes_per_token=4,
+                    kv_capacity_bytes=100_000,
+                ),
+                lambda parent: f"overlap-{parent}-{len(tokenizer.history)}",
+                right_rows_by_position={1: right_rows},
+            )
+        )
+        await asyncio.wait_for(executor.first_r0_started.wait(), timeout=2)
+        await asyncio.wait_for(executor.join_r1_started.wait(), timeout=2)
+        assert not executor.first_r0_finished.is_set()
+        await asyncio.wait_for(executor.slow_join_started.wait(), timeout=2)
+        await asyncio.wait_for(executor.final_filter_started.wait(), timeout=2)
+        assert not executor.slow_join_finished.is_set()
+        executor.release_first_r0.set()
+        executor.release_slow_join.set()
+        return await asyncio.wait_for(task, timeout=2)
+
+    result = asyncio.run(run_and_check())
+    assert len(result.contexts) == 3
+    assert executor.first_r0_finished.is_set()
+    assert executor.slow_join_finished.is_set()

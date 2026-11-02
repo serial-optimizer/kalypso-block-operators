@@ -64,3 +64,13 @@ class SemContext:
     input: SemanticInput = None
     output: List[Dict[str, Any]] = field(default_factory=list)
     state: ExecutionState = None
+    block_metadata: "BlockResultMetadata | None" = None
+
+
+@dataclass(frozen=True)
+class BlockResultMetadata:
+    """Optional identity and matched-right context for block join result rows."""
+
+    row_id: str
+    lineage: dict[str, Any]
+    right_input_context: list[dict[str, Any]]

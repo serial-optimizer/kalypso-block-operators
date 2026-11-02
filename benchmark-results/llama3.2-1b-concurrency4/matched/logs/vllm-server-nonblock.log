@@ -1,0 +1,283 @@
+WARNING 11-02 05:30:45 [argparse_utils.py:195] With `vllm serve`, you should provide the model as a positional argument or in a config file instead of via the `--model` option. The `--model` option will be removed in v0.13.
+(APIServer pid=4327) INFO 11-02 05:30:45 [api_server.py:1580] vLLM API server version 0.1.dev12400+g6c416adb9.d20261102
+(APIServer pid=4327) INFO 11-02 05:30:45 [utils.py:253] non-default args: {'model_tag': 'meta-llama/Llama-3.2-1B-Instruct', 'port': 8003, 'model': 'meta-llama/Llama-3.2-1B-Instruct', 'max_model_len': 4096, 'attention_backend': 'TRITON_ATTN', 'gpu_memory_utilization': 0.8, 'enable_prefix_caching': True, 'max_num_seqs': 4, 'structured_outputs_config': StructuredOutputsConfig(backend='xgrammar', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False)}
+(APIServer pid=4327) WARNING 11-02 05:30:45 [arg_utils.py:1181] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+(APIServer pid=4327) INFO 11-02 05:30:46 [model.py:514] Resolved architecture: LlamaForCausalLM
+(APIServer pid=4327) INFO 11-02 05:30:46 [model.py:1661] Using max model len 4096
+(APIServer pid=4327) INFO 11-02 05:30:46 [scheduler.py:230] Chunked prefill is enabled with max_num_batched_tokens=2048.
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:51 [core.py:93] Initializing a V1 LLM engine (v0.1.dev12400+g6c416adb9.d20261102) with config: model='meta-llama/Llama-3.2-1B-Instruct', speculative_config=None, tokenizer='meta-llama/Llama-3.2-1B-Instruct', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=4096, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='xgrammar', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False), seed=0, served_model_name=meta-llama/Llama-3.2-1B-Instruct, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'level': None, 'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::kda_attention', 'vllm::sparse_attn_indexer'], 'compile_mm_encoder': False, 'compile_sizes': [], 'compile_ranges_split_points': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'eliminate_noops': True, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False}, 'local_cache_dir': None}
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:51 [parallel_state.py:1203] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.2:60189 backend=nccl
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:52 [parallel_state.py:1411] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank 0
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:52 [gpu_model_runner.py:3562] Starting to load model meta-llama/Llama-3.2-1B-Instruct...
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:52 [cuda.py:315] Using AttentionBackendEnum.TRITON_ATTN backend.
+(EngineCore_DP0 pid=4367) /workspace/kalypso/.venv/lib/python3.11/site-packages/tvm_ffi/_optional_torch_c_dlpack.py:192: UserWarning: Failed to JIT torch c dlpack extension, EnvTensorAllocator will not be enabled.
+(EngineCore_DP0 pid=4367) We recommend installing via `pip install torch-c-dlpack-ext`
+(EngineCore_DP0 pid=4367)   warnings.warn(
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:54 [weight_utils.py:527] No model.safetensors.index.json found in remote.
+(EngineCore_DP0 pid=4367)
+Loading safetensors checkpoint shards:   0% Completed | 0/1 [00:00<?, ?it/s]
+(EngineCore_DP0 pid=4367)
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.13it/s]
+(EngineCore_DP0 pid=4367)
+Loading safetensors checkpoint shards: 100% Completed | 1/1 [00:00<00:00,  1.13it/s]
+(EngineCore_DP0 pid=4367)
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:55 [default_loader.py:308] Loading weights took 0.95 seconds
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:55 [gpu_model_runner.py:3659] Model loading took 2.3185 GiB memory and 3.110857 seconds
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:58 [backends.py:643] Using cache directory: /root/.cache/vllm/torch_compile_cache/dc8bd9a191/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:58 [backends.py:703] Dynamo bytecode transform time: 2.04 s
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:59 [backends.py:226] Directly load the compiled graph(s) for compile range (1, 2048) from the cache, took 0.337 s
+(EngineCore_DP0 pid=4367) INFO 11-02 05:30:59 [monitor.py:34] torch.compile takes 2.38 s in total
+(EngineCore_DP0 pid=4367) INFO 11-02 05:31:00 [gpu_worker.py:375] Available KV cache memory: 6.83 GiB
+(EngineCore_DP0 pid=4367) INFO 11-02 05:31:00 [kv_cache_utils.py:1292] GPU KV cache size: 223,712 tokens
+(EngineCore_DP0 pid=4367) INFO 11-02 05:31:00 [kv_cache_utils.py:1297] Maximum concurrency for 4,096 tokens per request: 54.62x
+(EngineCore_DP0 pid=4367)
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:00<00:00, 50.14it/s]
+(EngineCore_DP0 pid=4367)
+Capturing CUDA graphs (decode, FULL):   0%|          | 0/3 [00:00<?, ?it/s]
+Capturing CUDA graphs (decode, FULL):  33%|███▎      | 1/3 [00:00<00:01,  1.24it/s]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 3/3 [00:01<00:00,  2.66it/s]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 3/3 [00:01<00:00,  2.39it/s]
+(EngineCore_DP0 pid=4367) INFO 11-02 05:31:02 [gpu_model_runner.py:4587] Graph capturing finished in 2 secs, took 0.06 GiB
+(EngineCore_DP0 pid=4367) INFO 11-02 05:31:02 [core.py:259] init engine (profile, create kv cache, warmup model) took 6.37 seconds
+(APIServer pid=4327) INFO 11-02 05:31:03 [api_server.py:1302] Supported tasks: ['generate']
+(APIServer pid=4327) WARNING 11-02 05:31:03 [model.py:1487] Default sampling parameters have been overridden by the model's Hugging Face generation config recommended from the model creator. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=4327) INFO 11-02 05:31:03 [serving_responses.py:201] Using default chat sampling params from model: {'temperature': 0.6, 'top_p': 0.9}
+(APIServer pid=4327) INFO 11-02 05:31:03 [serving_chat.py:137] Using default chat sampling params from model: {'temperature': 0.6, 'top_p': 0.9}
+(APIServer pid=4327) INFO 11-02 05:31:04 [serving_completion.py:77] Using default completion sampling params from model: {'temperature': 0.6, 'top_p': 0.9}
+(APIServer pid=4327) INFO 11-02 05:31:04 [serving_chat.py:137] Using default chat sampling params from model: {'temperature': 0.6, 'top_p': 0.9}
+(APIServer pid=4327) INFO 11-02 05:31:04 [api_server.py:1513] Starting Semantic Query processor
+(APIServer pid=4327) INFO 11-02 05:31:04 [api_server.py:1525] Semantic Query processor KV budget: per_gpu=6.83 GiB tp_size=1 total=6.83 GiB
+(APIServer pid=4327) INFO 11-02 05:31:05 [api_server.py:1654] Starting vLLM API server 0 on http://0.0.0.0:8003
+(APIServer pid=4327) INFO 11-02 05:31:05 [launcher.py:38] Available routes are:
+(APIServer pid=4327) INFO 11-02 05:31:05 [launcher.py:46] Route: /openapi.json, Methods: HEAD, GET
+(APIServer pid=4327) INFO 11-02 05:31:05 [launcher.py:46] Route: /docs, Methods: HEAD, GET
+(APIServer pid=4327) INFO 11-02 05:31:05 [launcher.py:46] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+(APIServer pid=4327) INFO 11-02 05:31:05 [launcher.py:46] Route: /redoc, Methods: HEAD, GET
+(APIServer pid=4327) INFO 11-02 05:31:05 [launcher.py:46] Route: /metrics, Methods: GET
+(APIServer pid=4327) INFO:     Started server process [4327]
+(APIServer pid=4327) INFO:     Waiting for application startup.
+(APIServer pid=4327) INFO:     Application startup complete.
+(APIServer pid=4327) INFO:     127.0.0.1:45352 - "GET /v1/models HTTP/1.1" 200 OK
+(APIServer pid=4327) INFO:     127.0.0.1:45368 - "GET /v1/models HTTP/1.1" 200 OK
+(APIServer pid=4327) INFO:     127.0.0.1:45382 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=4327) === Semantic Execute Request ===
+(APIServer pid=4327) Query:
+(APIServer pid=4327) [{'op': 'sem_filter', 'args': {'prompt': 'This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.'}}]
+(APIServer pid=4327) data_path:
+(APIServer pid=4327) /workspace/medec/MEDEC-TrainingSet-1000.csv
+(APIServer pid=4327) ================================
+(APIServer pid=4327) query called
+(APIServer pid=4327) [1] PIPELINE
+(APIServer pid=4327)   (1) STAGE stage_id=1 behavior=TUPLE_INDEPENDENT ops=['SemFilter'] fanout=None
+(APIServer pid=4327) [sched] 05:31:14 start task=100 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     0.0/7.3     999     1
+(APIServer pid=4327) INFO 11-02 05:31:16 [chat_utils.py:590] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=4327) [sched] 05:31:17 finish task=100 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     674   325  FULL
+(APIServer pid=4327) [sched] 05:31:18 finish task=117 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     661   323  FULL
+(APIServer pid=4327) [sched] 05:31:19 finish task=131 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     648   320  FULL
+(APIServer pid=4327) [sched] 05:31:21 finish task=148 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     632   319  FULL
+(APIServer pid=4327) [sched] 05:31:22 finish task=164 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     617   318  FULL
+(APIServer pid=4327) [sched] 05:31:23 finish task=179 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     602   318  FULL
+(APIServer pid=4327) [sched] 05:31:24 finish task=194 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     584   321  FULL
+(APIServer pid=4327) [sched] 05:31:25 finish task=213 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     569   320  FULL
+(APIServer pid=4327) [sched] 05:31:26 finish task=225 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     555   319  FULL
+(APIServer pid=4327) INFO 11-02 05:31:26 [loggers.py:248] Engine 000: Avg prompt throughput: 9007.6 tokens/s, Avg generation throughput: 97.2 tokens/s, Running: 3 reqs, Waiting: 315 reqs, GPU KV cache usage: 0.8%, Prefix cache hit rate: 12.1%
+(APIServer pid=4327) [sched] 05:31:27 finish task=241 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     540   319  FULL
+(APIServer pid=4327) [sched] 05:31:28 finish task=254 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     527   318  FULL
+(APIServer pid=4327) [sched] 05:31:29 finish task=267 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     510   320  FULL
+(APIServer pid=4327) [sched] 05:31:30 finish task=282 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     496   320  FULL
+(APIServer pid=4327) [sched] 05:31:31 finish task=298 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     481   319  FULL
+(APIServer pid=4327) [sched] 05:31:32 finish task=312 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     469   318  FULL
+(APIServer pid=4327) [sched] 05:31:33 finish task=326 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     454   319  FULL
+(APIServer pid=4327) [sched] 05:31:34 finish task=344 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     436   322  FULL
+(APIServer pid=4327) [sched] 05:31:35 finish task=357 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     418   326  FULL
+(APIServer pid=4327) [sched] 05:31:36 finish task=371 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     400   328  FULL
+(APIServer pid=4327) INFO 11-02 05:31:36 [loggers.py:248] Engine 000: Avg prompt throughput: 9730.5 tokens/s, Avg generation throughput: 97.2 tokens/s, Running: 3 reqs, Waiting: 324 reqs, GPU KV cache usage: 0.9%, Prefix cache hit rate: 11.7%
+(APIServer pid=4327) [sched] 05:31:37 finish task=386 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     383   330  FULL
+(APIServer pid=4327) [sched] 05:31:38 finish task=401 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     367   331  FULL
+(APIServer pid=4327) [sched] 05:31:40 finish task=419 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     350   333  FULL
+(APIServer pid=4327) [sched] 05:31:41 finish task=427 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     330   339  FULL
+(APIServer pid=4327) [sched] 05:31:42 finish task=444 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     312   343  FULL
+(APIServer pid=4327) [sched] 05:31:43 finish task=459 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     294   346  FULL
+(APIServer pid=4327) [sched] 05:31:44 finish task=474 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     277   348  FULL
+(APIServer pid=4327) [sched] 05:31:45 finish task=488 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     261   349  FULL
+(APIServer pid=4327) [sched] 05:31:46 finish task=509 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     245   348  FULL
+(APIServer pid=4327) INFO 11-02 05:31:46 [loggers.py:248] Engine 000: Avg prompt throughput: 9775.8 tokens/s, Avg generation throughput: 98.0 tokens/s, Running: 3 reqs, Waiting: 344 reqs, GPU KV cache usage: 0.9%, Prefix cache hit rate: 11.7%
+(APIServer pid=4327) [sched] 05:31:47 finish task=522 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     227   350  FULL
+(APIServer pid=4327) [sched] 05:31:48 finish task=537 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     210   352  FULL
+(APIServer pid=4327) [sched] 05:31:49 finish task=550 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     195   354  FULL
+(APIServer pid=4327) [sched] 05:31:50 finish task=566 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     175   358  FULL
+(APIServer pid=4327) [sched] 05:31:51 finish task=583 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     158   358  FULL
+(APIServer pid=4327) [sched] 05:31:52 finish task=598 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     141   360  FULL
+(APIServer pid=4327) [sched] 05:31:53 finish task=611 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     125   362  FULL
+(APIServer pid=4327) [sched] 05:31:54 finish task=625 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3     109   364  FULL
+(APIServer pid=4327) [sched] 05:31:55 finish task=640 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3      90   368  FULL
+(APIServer pid=4327) [sched] 05:31:56 finish task=656 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3      74   366  FULL
+(APIServer pid=4327) INFO 11-02 05:31:56 [loggers.py:248] Engine 000: Avg prompt throughput: 10030.1 tokens/s, Avg generation throughput: 95.2 tokens/s, Running: 3 reqs, Waiting: 362 reqs, GPU KV cache usage: 0.7%, Prefix cache hit rate: 11.7%
+(APIServer pid=4327) [sched] 05:31:57 finish task=676 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3      59   365  FULL
+(APIServer pid=4327) [sched] 05:31:58 finish task=693 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3      44   362  FULL
+(APIServer pid=4327) [sched] 05:32:00 finish task=709 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3      24   366  FULL
+(APIServer pid=4327) [sched] 05:32:01 finish task=724 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.3/7.3       8   367  FULL
+(APIServer pid=4327) [sched] 05:32:02 finish task=741 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     7.1/7.3       0   359
+(APIServer pid=4327) [sched] 05:32:03 finish task=758 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     6.8/7.3       0   342
+(APIServer pid=4327) [sched] 05:32:04 finish task=774 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     6.5/7.3       0   326
+(APIServer pid=4327) [sched] 05:32:05 finish task=791 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     6.2/7.3       0   308
+(APIServer pid=4327) [sched] 05:32:06 finish task=808 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     5.8/7.3       0   291
+(APIServer pid=4327) INFO 11-02 05:32:06 [loggers.py:248] Engine 000: Avg prompt throughput: 9286.0 tokens/s, Avg generation throughput: 120.0 tokens/s, Running: 3 reqs, Waiting: 278 reqs, GPU KV cache usage: 0.9%, Prefix cache hit rate: 12.1%
+(APIServer pid=4327) [sched] 05:32:07 finish task=825 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     5.5/7.3       0   275
+(APIServer pid=4327) [sched] 05:32:08 finish task=839 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     5.2/7.3       0   260
+(APIServer pid=4327) [sched] 05:32:09 finish task=855 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     4.8/7.3       0   244
+(APIServer pid=4327) [sched] 05:32:10 finish task=872 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     4.5/7.3       0   227
+(APIServer pid=4327) [sched] 05:32:11 finish task=888 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     4.2/7.3       0   211
+(APIServer pid=4327) [sched] 05:32:12 finish task=901 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     3.9/7.3       0   196
+(APIServer pid=4327) [sched] 05:32:13 finish task=919 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     3.6/7.3       0   180
+(APIServer pid=4327) [sched] 05:32:14 finish task=935 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     3.2/7.3       0   164
+(APIServer pid=4327) [sched] 05:32:15 finish task=952 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     2.9/7.3       0   148
+(APIServer pid=4327) [sched] 05:32:16 finish task=968 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     2.6/7.3       0   130
+(APIServer pid=4327) INFO 11-02 05:32:16 [loggers.py:248] Engine 000: Avg prompt throughput: 9346.5 tokens/s, Avg generation throughput: 114.8 tokens/s, Running: 3 reqs, Waiting: 126 reqs, GPU KV cache usage: 0.7%, Prefix cache hit rate: 12.2%
+(APIServer pid=4327) [sched] 05:32:17 finish task=985 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     2.2/7.3       0   114
+(APIServer pid=4327) [sched] 05:32:18 finish task=1001 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     1.9/7.3       0    98
+(APIServer pid=4327) [sched] 05:32:20 finish task=1016 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     1.6/7.3       0    83
+(APIServer pid=4327) [sched] 05:32:21 finish task=1031 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     1.3/7.3       0    68
+(APIServer pid=4327) [sched] 05:32:22 finish task=1045 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     1.0/7.3       0    54
+(APIServer pid=4327) [sched] 05:32:23 finish task=1063 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     0.6/7.3       0    36
+(APIServer pid=4327) [sched] 05:32:24 finish task=1080 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     0.4/7.3       0    19
+(APIServer pid=4327) [sched] 05:32:25 finish task=1096 stage=1
+(APIServer pid=4327) stage   used/cap GB  wait   run
+(APIServer pid=4327)     1     0.1/7.3       0     3
+(APIServer pid=4327) len(out)982
+(APIServer pid=4327) [QueryProcessor] QUERY_KV_STATS {"decode_time_seconds": 194.22472573712002, "decode_tokens": 7224, "elapsed_seconds": 70.85103364399401, "inference_time_seconds": 271.5790270882717, "kv_blocks_evicted": 0, "kv_eviction_metric_available": false, "llm_work_metrics_available": true, "preemptions": 0, "prefill_time_seconds": 77.35430135115166, "prefill_tokens_computed": 567224, "prefix_hit_fraction": 0.12349647064640945, "prefix_tokens_computed_on_miss": 567224, "prefix_tokens_queried": 647144, "prefix_tokens_reused": 79920, "prompt_tokens": 647144, "query_id": "query-60d020c75f004a14b3043f98d171c10d", "scope": "process_delta"}
+(APIServer pid=4327) INFO:     127.0.0.1:45398 - "POST /v1/semantic/query HTTP/1.1" 200 OK
+(APIServer pid=4327) INFO:     127.0.0.1:40326 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=4327) INFO 11-02 05:32:26 [loggers.py:248] Engine 000: Avg prompt throughput: 7537.5 tokens/s, Avg generation throughput: 100.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 12.3%
+(APIServer pid=4327) INFO 11-02 05:32:36 [loggers.py:248] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 12.3%

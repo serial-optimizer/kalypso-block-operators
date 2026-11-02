@@ -1,0 +1,55 @@
+{
+  "benchmark": "MEDEC full 1,000-row blocked versus standard filter at similar concurrency",
+  "run_date": "2026-11-02",
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "dataset": {
+    "source": "~/Downloads/medec.zip: medec/MEDEC-TrainingSet-1000.csv",
+    "rows": 1000,
+    "sha256": "4ead4b60cbd1ad49f794414809869504b42922ae0ebe3a8cd61a3bc982d8e40e"
+  },
+  "source": {
+    "commit": "6c416adb9",
+    "vllm_version": "0.1.dev12400+g6c416adb9.d20261102.precompiled"
+  },
+  "hardware": {
+    "provider": "Vast.ai",
+    "gpu": "NVIDIA GeForce RTX 3060",
+    "gpu_share": 0.5,
+    "vram_mib": 12288,
+    "compute_capability": "8.6",
+    "instance_hourly_usd_with_50_gib_disk": 0.0692592593
+  },
+  "server": {
+    "gpu_memory_utilization": 0.8,
+    "max_model_len": 4096,
+    "max_num_seqs": 4,
+    "attention_backend": "TRITON_ATTN",
+    "structured_outputs_backend": "xgrammar",
+    "prefix_caching": true
+  },
+  "comparison_controls": {
+    "same_host_and_model": true,
+    "same_predicate_text": true,
+    "prompt_equality_verified": true,
+    "block_client_concurrency": 4,
+    "server_max_num_seqs": 4,
+    "block_engine_observed_peak_running_requests": 4,
+    "nonblock_engine_observed_peak_running_requests": 3,
+    "prefix_cache_cleared_between_modes": true,
+    "mode_order": ["blocked", "nonblocked"],
+    "runs_per_mode": 1,
+    "latency_excludes_server_startup": true
+  },
+  "blocked": {
+    "response_protocol": "ordered row-id list constrained with an XGrammar regex",
+    "max_rows": 4,
+    "concurrency": 4,
+    "queue_capacity": 4,
+    "max_prompt_tokens": 3072,
+    "max_output_tokens": 256
+  },
+  "nonblocked": {
+    "execution": "one standard semantic-filter request per row",
+    "max_output_tokens": 8
+  }
+}

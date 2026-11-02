@@ -21,9 +21,10 @@ def _make_batch(
     rows: tuple[BlockRow, ...],
     block_id: str,
     parent_block_id: str | None,
+    join_provenance=None,
 ) -> BlockBatch:
     return BlockBatch(
-        BlockEnvelope(block_id, parent_block_id, rows),
+        BlockEnvelope(block_id, parent_block_id, rows, join_provenance),
         tuple(range(len(rows))),
     )
 
@@ -34,6 +35,7 @@ def _greedy_pack(
     runtime: BlockRuntime,
     new_block_id: BlockIdFactory,
     parent_block_id: str | None,
+    join_provenance=None,
 ) -> Iterator[PreparedBlockCall]:
     pending: list[BlockRow] = []
     pending_id: str | None = None
@@ -50,7 +52,7 @@ def _greedy_pack(
         candidate = (*pending, row)
         try:
             candidate_call = operator.prepare(
-                _make_batch(candidate, block_id, parent_block_id), runtime
+                _make_batch(candidate, block_id, parent_block_id, join_provenance), runtime
             )
         except BlockSizingError:
             if not pending:
@@ -61,7 +63,7 @@ def _greedy_pack(
             block_id = new_block_id(parent_block_id)
             try:
                 pending_call = operator.prepare(
-                    _make_batch((row,), block_id, parent_block_id), runtime
+                    _make_batch((row,), block_id, parent_block_id, join_provenance), runtime
                 )
             except BlockSizingError as exc:
                 if exc.row_id is None:
@@ -113,4 +115,5 @@ def split_selection(
         runtime,
         new_block_id,
         batch.envelope.block_id,
+        batch.envelope.join_provenance,
     )

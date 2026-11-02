@@ -168,6 +168,9 @@ class BlockMap:
                 + (MapResult(self.config.prompt, value_by_id[row.row_id]),)
                 if index in active
                 else row.map_results,
+                row.lineage,
+                row.order_key,
+                row.original_idx,
             )
             for index, row in enumerate(batch.envelope.rows)
         )
@@ -176,6 +179,7 @@ class BlockMap:
                 batch.envelope.block_id,
                 batch.envelope.parent_block_id,
                 transformed,
+                batch.envelope.join_provenance,
             ),
             batch.active_positions,
         )

@@ -57,6 +57,14 @@ def snapshot_source_contexts(contexts) -> tuple[tuple[BlockRow, ...], dict[str, 
             tuple(row_messages),
             right_data=getattr(context.input, "right_data", ()),
         )
+        row = BlockRow(
+            row.row_id,
+            row.messages,
+            row.source_messages,
+            row.map_results,
+            order_key=(index,),
+            original_idx=getattr(context.state, "idx", None),
+        )
         rows.append(row)
         context_by_id[row_id] = context
     return tuple(rows), context_by_id

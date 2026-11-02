@@ -25,6 +25,29 @@ def prepare_prompt_tokens(
         raise BlockSizingError(
             f"block has {len(batch.active_positions)} active rows; limit is {max_rows}"
         )
+    row_ids = tuple(
+        batch.envelope.rows[index].row_id for index in batch.active_positions
+    )
+    return render_prompt_tokens(
+        messages,
+        runtime,
+        position=position,
+        max_prompt_tokens=max_prompt_tokens,
+        max_output_tokens=max_output_tokens,
+        error_identity=row_ids[0] if len(row_ids) == 1 else None,
+    )
+
+
+def render_prompt_tokens(
+    messages: list[dict[str, str]],
+    runtime: BlockRuntime,
+    *,
+    position: int,
+    max_prompt_tokens: int,
+    max_output_tokens: int,
+    error_identity: str | None = None,
+) -> tuple[tuple[int, ...], int]:
+    """Render arbitrary operator messages and enforce shared exact token/KV limits."""
     if runtime.tokenizer is None:
         raise BlockConfigurationError("serving tokenizer is unavailable", position)
     if runtime.max_model_len is None or runtime.max_model_len <= 0:
@@ -40,9 +63,6 @@ def prepare_prompt_tokens(
         raise BlockConfigurationError(
             "max_output_tokens leaves no room for an input prompt", position
         )
-    row_ids = tuple(
-        batch.envelope.rows[index].row_id for index in batch.active_positions
-    )
     try:
         rendered = runtime.tokenizer.apply_chat_template(
             messages,
@@ -64,7 +84,7 @@ def prepare_prompt_tokens(
             f"rendered prompt has {len(token_ids)} tokens; effective limit is "
             f"{prompt_limit} (configured={max_prompt_tokens}, "
             f"served_context={runtime.max_model_len}, output_reserved={max_output_tokens})",
-            row_ids[0] if len(row_ids) == 1 else None,
+            error_identity,
         )
 
     estimated_kv_bytes = (len(token_ids) + max_output_tokens) * runtime.bytes_per_token
@@ -75,6 +95,6 @@ def prepare_prompt_tokens(
         raise BlockSizingError(
             f"request reserves {estimated_kv_bytes} KV bytes; total capacity is "
             f"{runtime.kv_capacity_bytes}",
-            row_ids[0] if len(row_ids) == 1 else None,
+            error_identity,
         )
     return token_ids, estimated_kv_bytes

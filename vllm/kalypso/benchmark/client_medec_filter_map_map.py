@@ -1,8 +1,11 @@
 import json
 import os
+import re
 import threading
 import time
+import csv
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -68,42 +71,128 @@ def _check_cascade_server(api_base: str):
         raise RuntimeError(f"Cascade vLLM server is not reachable at {models_url}") from exc
 
 
+def _save_failed_attempt(payload: dict, block_execution: bool, elapsed: float, response):
+    results_dir = os.environ.get("MEDEC_RESULTS_DIR")
+    if not results_dir:
+        return
+    directory = Path(results_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    failed_path = directory / f"medec-filter-map-map-failed-{stamp}.json"
+    failed_path.write_text(
+        json.dumps(
+            {
+                "benchmark": "MEDEC filter_map_map",
+                "mode": "block" if block_execution else "tuple",
+                "request": payload,
+                "client_latency_sec": round(elapsed, 3),
+                "status_code": response.status_code,
+                "response_text": response.text[:4000],
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def _is_filter_output(output: dict) -> bool:
+    return "SemFilter" in str(output.get("op", ""))
+
+
+def _is_map_output(output: dict) -> bool:
+    return "SemMap" in str(output.get("op", ""))
+
+
+def _filter_verdict(output: dict) -> bool | None:
+    value = output.get("value")
+    if isinstance(value, dict):
+        value = value.get("passed")
+        return value if type(value) is bool else None
+    if isinstance(value, str):
+        match = re.match(r"\s*(true|false)\b", value, flags=re.IGNORECASE)
+        if match:
+            return match.group(1).lower() == "true"
+    return None
+
+
+def _summarize_full_benchmark(result: dict, labels: dict[int, bool], elapsed: float) -> dict:
+    predictions = {}
+    mapped_rows = 0
+    parsed_filter_rows = 0
+    for row in result.get("results", []):
+        row_id = int(row["idx"])
+        outputs = row.get("outputs", [])
+        for output in outputs:
+            if _is_filter_output(output):
+                verdict = _filter_verdict(output)
+                if verdict is not None:
+                    predictions[row_id] = verdict
+                    parsed_filter_rows += 1
+        mapped_rows += sum(_is_map_output(output) for output in outputs) >= 2
+
+    confusion = {"true_positive": 0, "false_positive": 0, "true_negative": 0, "false_negative": 0}
+    for row_id, expected in labels.items():
+        actual = predictions.get(row_id, False)
+        if expected and actual:
+            confusion["true_positive"] += 1
+        elif expected:
+            confusion["false_negative"] += 1
+        elif actual:
+            confusion["false_positive"] += 1
+        else:
+            confusion["true_negative"] += 1
+    return {
+        "client_latency_sec": round(elapsed, 3),
+        "server_latency_sec": result.get("latency_sec"),
+        "input_rows": len(labels),
+        "output_rows": result.get("num_output_rows"),
+        "rows_with_both_maps": mapped_rows,
+        "parsed_filter_rows": parsed_filter_rows,
+        "filter_accuracy": (
+            (confusion["true_positive"] + confusion["true_negative"]) / len(labels)
+            if labels
+            else None
+        ),
+        "filter_confusion_matrix": confusion,
+        "throughput_rows_per_sec": len(labels) / elapsed if elapsed else None,
+        "block_stats": result.get("block_stats"),
+        "response_keys": sorted(result),
+    }
+
+
 class SemanticQueryBuilder:
-    def __init__(self, data_path: str, model_name: str | None = None):
+    def __init__(
+        self,
+        data_path: str,
+        model_name: str | None = None,
+        blocking: bool = False,
+        block_execution: bool = False,
+        block_limits: dict | None = None,
+    ):
         self.data_path = data_path
         self.model_name = model_name
+        self.blocking = blocking
+        self.block_execution = block_execution
+        self.block_limits = block_limits or {}
         self.plan = []
 
     def sem_filter(
         self,
         prompt: str,
         *,
-        max_tokens: int = 8,
         cascade: bool = False,
         cascade_model: str | None = None,
         cascade_api_base: str | None = None,
         cascade_max_tokens: int = 8,
         cascade_low_threshold: float | None = None,
         cascade_high_threshold: float | None = None,
-        block_size: int | None = None,
-        **options,
     ):
         args = {
             "prompt": prompt,
-            "max_tokens": max_tokens,
         }
-        # Further per-operator options, passed through to parse_ops
-        # (BLOCK_OPERATORS.md): for a block filter
-        # answer_format ("select" or M1's "keys"), reform ("cost", "never",
-        # "always" or a threshold), max_block_tokens; for the per-row filter the
-        # opt-in baselines strict_parse and layout ("condition_first", §11).
-        args.update({key: value for key, value in options.items() if value is not None})
-        # block_size=k runs the filter as a block filter: k rows per LLM
-        # call, one boolean each (BLOCK_OPERATORS.md, M1 decisions).
-        # block_size=1 is the block format with one row per call; leaving it
-        # out runs Kalypso's per-row filter.
-        if block_size is not None:
-            args["block_size"] = block_size
+        if self.block_execution:
+            args.update({"execution": "block", "block": self.block_limits})
         if cascade:
             args.update({
                 "cascade": True,
@@ -130,13 +219,10 @@ class SemanticQueryBuilder:
         )
         return self
 
-    def sem_map(self, prompt: str, *, block_size: int | None = None, **options):
-        # block_size=k runs the map as a block map; further options as for
-        # sem_filter (answer_tokens_per_row, reform, max_block_tokens, layout).
+    def sem_map(self, prompt: str):
         args = {"prompt": prompt}
-        if block_size is not None:
-            args["block_size"] = block_size
-        args.update({key: value for key, value in options.items() if value is not None})
+        if self.block_execution:
+            args.update({"execution": "block", "block": self.block_limits})
         self.plan.append(
             {
                 "op": "sem_map",
@@ -149,6 +235,7 @@ class SemanticQueryBuilder:
         payload = {
             "data_path": self.data_path,
             "ops": self.plan,
+            "blocking": self.blocking,
         }
         if self.model_name is not None:
             payload["model_name"] = self.model_name
@@ -167,50 +254,46 @@ class SemanticQueryBuilder:
             )
         elapsed = time.perf_counter() - start
 
-        response.raise_for_status()
+        try:
+            response.raise_for_status()
+        except requests.HTTPError:
+            print(
+                f"Semantic endpoint error ({response.status_code}): "
+                f"{response.text[:4000]}",
+                flush=True,
+            )
+            _save_failed_attempt(payload, self.block_execution, elapsed, response)
+            raise
         print(f"Request latency: {elapsed:.3f} seconds")
         return response.json(), elapsed
 
 
-if __name__ == "__main__":
+def main(*, blocking: bool = False):
     model_name, endpoint = parse_query_args()
 
     medec_csv = os.environ.get("MEDEC_CSV", str(DEFAULT_MEDEC_CSV))
-    filter_only = os.environ.get("MEDEC_FILTER_ONLY", "0") == "1"
-    # MEDEC_BLOCK_SIZE=k runs the filter as a block filter; unset = Kalypso's per-row filter.
-    # MEDEC_MAP_BLOCK_SIZE=k runs both maps as block maps (BLOCK_OPERATORS.md §3).
-    # MEDEC_REFORM: cost (default) | never | always | a threshold in [0, 1].
-    # MEDEC_ANSWER_FORMAT=keys reproduces M1's block filter format.
-    # MEDEC_STRICT_PARSE=1, MEDEC_LAYOUT=condition_first: per-row baselines (§11).
-    def env_int(name):
-        value = os.environ.get(name)
-        return int(value) if value else None
-
-    reform = os.environ.get("MEDEC_REFORM")
-    if reform not in (None, "cost", "never", "always"):
-        reform = float(reform)
-    map_block_size = env_int("MEDEC_MAP_BLOCK_SIZE")
-    layout = os.environ.get("MEDEC_LAYOUT")
+    block_execution = os.environ.get("MEDEC_BLOCK_EXECUTION", "0") == "1"
+    block_limits = {
+        "max_rows": int(os.environ.get("MEDEC_BLOCK_MAX_ROWS", "4")),
+        "max_prompt_tokens": int(os.environ.get("MEDEC_BLOCK_MAX_PROMPT_TOKENS", "4096")),
+        "max_output_tokens": int(os.environ.get("MEDEC_BLOCK_MAX_OUTPUT_TOKENS", "2048")),
+        "concurrency": int(os.environ.get("MEDEC_BLOCK_CONCURRENCY", "4")),
+        "queue_capacity": int(os.environ.get("MEDEC_BLOCK_QUEUE_CAPACITY", "4")),
+    }
 
     query = (
-        SemanticQueryBuilder(medec_csv, model_name=model_name)
+        SemanticQueryBuilder(
+            medec_csv,
+            model_name=model_name,
+            blocking=blocking,
+            block_execution=block_execution,
+            block_limits=block_limits,
+        )
         .sem_filter(
             scenarios.MEDEC_ERROR_FILTER,
-            max_tokens=128,
-            block_size=env_int("MEDEC_BLOCK_SIZE"),
-            answer_format=os.environ.get("MEDEC_ANSWER_FORMAT"),
-            reform=reform,
-            strict_parse=(os.environ.get("MEDEC_STRICT_PARSE") == "1") or None,
-            layout=layout,
         )
-        # Answer budgets per row 12 for a sentence ID,
-        # 128 for a rewritten sentence.
-        .sem_map(scenarios.MEDEC_ERROR_SENTENCE_ID_MAP, block_size=map_block_size,
-                 answer_tokens_per_row=12 if map_block_size else None,
-                 reform=reform, layout=layout)
-        .sem_map(scenarios.MEDEC_CORRECTED_SENTENCE_MAP, block_size=map_block_size,
-                 answer_tokens_per_row=128 if map_block_size else None,
-                 reform=reform, layout=layout)
+        .sem_map(scenarios.MEDEC_ERROR_SENTENCE_ID_MAP)
+        .sem_map(scenarios.MEDEC_CORRECTED_SENTENCE_MAP)
     )
 
     result, latency = query.execute(endpoint)
@@ -218,3 +301,28 @@ if __name__ == "__main__":
     print("\nResponse Summary:")
     print(json.dumps(_response_summary(result), indent=2))
     print(f"\nTotal request time: {latency:.3f} seconds")
+
+    results_dir = os.environ.get("MEDEC_RESULTS_DIR")
+    if results_dir:
+        with open(medec_csv, newline="", encoding="utf-8") as source:
+            labels = {
+                index: record["Error Flag"].strip() == "1"
+                for index, record in enumerate(csv.DictReader(source))
+            }
+        artifact = {
+            "benchmark": "MEDEC filter_map_map",
+            "mode": "block" if block_execution else "tuple",
+            "request": query.build(),
+            "summary": _summarize_full_benchmark(result, labels, latency),
+            "response": result,
+        }
+        directory = Path(results_dir)
+        directory.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        path = directory / f"medec-filter-map-map-{artifact['mode']}-{stamp}.json"
+        path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+        print(f"Benchmark artifact: {path}")
+
+
+if __name__ == "__main__":
+    main()

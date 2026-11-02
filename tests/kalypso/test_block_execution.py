@@ -5,9 +5,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from vllm.kalypso.controller.block_plan import compile_block_filter_plan
-from vllm.kalypso.execution.block_execution import execute_filter_chain
+from vllm.kalypso.controller.block_plan import compile_block_filter_plan, compile_block_plan
+from vllm.kalypso.execution.block_execution import execute_block_chain, execute_filter_chain
 from vllm.kalypso.sem_ops.block_filter import BlockRuntime
+
+
+def regex_row_ids(regex):
+    ids = [line.split(": ", 1)[0] for line in regex.split(r"\n")]
+    return ids[:-1] if ids[-1] == "?" else ids
 
 
 class FakeTokenizer:
@@ -22,7 +27,7 @@ class FakeExecutor:
         self.calls = []
 
     async def complete_tokens(self, **kwargs):
-        ids = [line.split(": ", 1)[0] for line in kwargs["output_regex"].split(r"\n")]
+        ids = regex_row_ids(kwargs["output_regex"])
         prompt = self.rules[len(self.calls)]
         self.calls.append(kwargs)
         return SimpleNamespace(
@@ -142,7 +147,7 @@ def test_two_filter_stages_overlap_across_distinct_source_blocks():
 
         async def complete_tokens(self, **kwargs):
             marker = kwargs["prompt_token_ids"][0]
-            row_ids = [line.split(": ", 1)[0] for line in kwargs["output_regex"].split(r"\n")]
+            row_ids = regex_row_ids(kwargs["output_regex"])
             if marker == 1 and row_ids[0] == "r0":
                 self.slow_started.set()
                 await self.release_slow.wait()
@@ -221,7 +226,7 @@ def test_slow_requests_keep_queues_bounded_and_release_every_memory_lease():
             self.started.set()
             try:
                 await self.release_requests.wait()
-                ids = [line.split(": ", 1)[0] for line in kwargs["output_regex"].split(r"\n")]
+                ids = regex_row_ids(kwargs["output_regex"])
                 return SimpleNamespace(
                     text="\n".join(f"{row_id}: TRUE" for row_id in ids),
                     request_id="slow",
@@ -307,6 +312,88 @@ def test_failed_stage_cancels_workers_and_releases_acquired_leases():
 
     assert memory.active == 0
     assert memory.allocations == memory.releases
+
+
+def test_filter_map_map_keeps_map_history_row_local_and_returns_transformed_rows():
+    class RecordingTokenizer(FakeTokenizer):
+        def __init__(self):
+            self.messages = []
+
+        def apply_chat_template(self, messages, **kwargs):
+            self.messages.append(messages)
+            return super().apply_chat_template(messages, **kwargs)
+
+    class MapExecutor:
+        def __init__(self):
+            self.calls = []
+
+        async def complete_tokens(self, **kwargs):
+            ids = regex_row_ids(kwargs["output_regex"])
+            call_number = len(self.calls)
+            self.calls.append(kwargs)
+            if call_number == 0:
+                response = "\n".join(f"{row_id}: TRUE" for row_id in ids)
+            elif call_number == 1:
+                response = "\n".join(
+                    f'{row_id}: "Sentence for {row_id}"' for row_id in ids
+                )
+            else:
+                response = "\n".join(
+                    f'{row_id}: "Correction for {row_id}"' for row_id in ids
+                )
+            return SimpleNamespace(
+                text=response,
+                request_id=f"request-{call_number}",
+                finish_reason="stop",
+                usage={"prompt_tokens": len(kwargs["prompt_token_ids"]), "completion_tokens": 4},
+            )
+
+    contexts = [make_context(f"report {index}", index) for index in range(2)]
+
+    def map_op(prompt):
+        return {"op": "sem_map", "args": {"prompt": prompt, "execution": "block"}}
+
+    plan = compile_block_plan(
+        [
+            {"op": "sem_filter", "args": {"prompt": "keep", "execution": "block"}},
+            map_op("sentence ID"),
+            map_op("corrected sentence"),
+        ],
+        blocking=False,
+    )
+    executor = MapExecutor()
+    tokenizer = RecordingTokenizer()
+    block_runtime = BlockRuntime(
+        executor,
+        object(),
+        tokenizer=tokenizer,
+        max_model_len=4096,
+        bytes_per_token=4,
+        kv_capacity_bytes=100_000,
+    )
+    result = asyncio.run(
+        execute_block_chain(
+            plan,
+            contexts,
+            block_runtime,
+            lambda parent: f"b-{parent or 'source'}",
+        )
+    )
+
+    assert result.stats.calls_submitted == 3
+    assert result.stats.operator_stats["0:BlockFilter"]["calls_completed"] == 1
+    assert result.stats.operator_stats["1:BlockMap"]["output_rows"] == 2
+    assert result.stats.operator_stats["2:BlockMap"]["calls_completed"] == 1
+    assert [context.input.data[-1]["content"] for context in result.contexts] == [
+        "Correction for r0",
+        "Correction for r1",
+    ]
+    assert all(len(context.output) == 3 for context in result.contexts)
+    second_map_payload = json.dumps(tokenizer.messages[-1])
+    for row_id in ("r0", "r1"):
+        assert f"report {int(row_id[1:])}" in second_map_payload
+        assert f"Sentence for {row_id}" in second_map_payload
+        assert f"Correction for {row_id}" not in second_map_payload
 
 
 def test_cancellation_releases_active_memory_reservations():

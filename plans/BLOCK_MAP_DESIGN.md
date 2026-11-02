@@ -1,6 +1,6 @@
 # Block semantic map: low-level implementation design
 
-Status: proposal for review. This document authorizes no implementation or commits.
+Status: approved; implementation in progress (2026-11-02).
 
 Parent: [block operators high-level plan](BLOCK_OPERATORS_PLAN.md). Foundation: [block filter design and implementation record](BLOCK_FILTER_DESIGN.md).
 

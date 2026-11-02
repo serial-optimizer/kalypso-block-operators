@@ -1,0 +1,56 @@
+{
+  "benchmark": "MEDEC filter_map_map",
+  "mode": "block",
+  "request": {
+    "data_path": "/workspace/medec/MEDEC-TrainingSet-1000.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 2048,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 2048,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 2048,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      }
+    ],
+    "blocking": false,
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+  },
+  "client_latency_sec": 662.749,
+  "status_code": 502,
+  "response_text": "{\"error\":{\"message\":\"Invalid block output for block b3: expected finish_reason 'stop', got 'length'\",\"type\":\"Bad Gateway\",\"param\":null,\"code\":502}}"
+}

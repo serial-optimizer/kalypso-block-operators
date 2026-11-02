@@ -258,6 +258,61 @@ Destroy the instance even after a failed run; storage and GPU charges accrue
 while it remains rented. The client accepts `--endpoint`, `--data-path`,
 `--results-dir`, and block-size/concurrency options for other setups.
 
+### MEDEC `filter_map_map` block comparison
+
+The original `client_medec_filter_map_map.py` workload can run either the
+existing tuple path or the block filter → sentence-ID map → correction map
+path. It reads the same three operation prompts and the same CSV in both modes.
+Use the same vLLM server settings for both runs, including a 16K context and
+`--max-num-seqs 4`; the tuple `SemMap` length retry can request 8,192 output
+tokens, so a 4K context makes the full tuple workload fail. Block stages use
+concurrency four by default. The client saves the full request/response and a
+summary when `MEDEC_RESULTS_DIR` is set.
+
+For example, start the server with:
+
+```bash
+VLLM_ENABLE_V1_MULTIPROCESSING=0 vllm serve \
+  --model meta-llama/Llama-3.2-1B-Instruct \
+  --tensor-parallel-size 1 \
+  --gpu-memory-utilization 0.8 \
+  --enable-prefix-caching \
+  --max-model-len 16384 \
+  --max-num-seqs 4 \
+  --attention-backend TRITON_ATTN \
+  --port 8003
+```
+
+Run the tuple baseline:
+
+```bash
+MEDEC_CSV=/workspace/medec/MEDEC-TrainingSet-1000.csv \
+MEDEC_RESULTS_DIR=benchmark-results/filter-map-map-tuple \
+python vllm/kalypso/benchmark/client_medec_filter_map_map.py \
+  --model-name meta-llama/Llama-3.2-1B-Instruct --port 8003
+```
+
+Run the same logical workload through block operators:
+
+```bash
+MEDEC_BLOCK_EXECUTION=1 \
+MEDEC_BLOCK_MAX_ROWS=4 \
+MEDEC_BLOCK_CONCURRENCY=4 \
+MEDEC_BLOCK_QUEUE_CAPACITY=4 \
+MEDEC_BLOCK_MAX_OUTPUT_TOKENS=2048 \
+MEDEC_CSV=/workspace/medec/MEDEC-TrainingSet-1000.csv \
+MEDEC_RESULTS_DIR=benchmark-results/filter-map-map-block \
+python vllm/kalypso/benchmark/client_medec_filter_map_map.py \
+  --model-name meta-llama/Llama-3.2-1B-Instruct --port 8003
+```
+
+Compare client/server latency, input and output rows, filter accuracy and
+confusion matrix, map completion cardinality, block request/token counters,
+and rows per second from the two JSON artifacts. The API call's wall time
+includes the whole three-stage query. A map row is valid when each stage adds
+one `SemMap` result for it; accuracy and complete-map row counts are reported
+separately so dropped or failed rows are visible.
+
 For detailed information on the experiment setup, please refer to the paper.
 
 Full benchmark datasets are available as zip files on

@@ -1,0 +1,45 @@
+{
+  "date_utc": "2026-11-02",
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "host": {
+    "offer_id": 58521328,
+    "gpu": "RTX 2070 Super",
+    "vram_gib": 8,
+    "compute_capability": "7.5",
+    "dph_total_usd": 0.07944444444444444
+  },
+  "server": {
+    "max_model_len": 16384,
+    "max_num_seqs": 4,
+    "gpu_memory_utilization": 0.8,
+    "attention_backend": "TRITON_ATTN",
+    "prefix_caching": true
+  },
+  "tuple": {
+    "status": "complete",
+    "artifact": "raw/medec-filter-map-map-tuple-20261102T151546Z.json"
+  },
+  "block_attempts": [
+    {
+      "status": "failed",
+      "max_rows": 4,
+      "concurrency": 4,
+      "queue_capacity": 4,
+      "max_output_tokens": 2048,
+      "artifact": "raw/medec-filter-map-map-failed-20261102T152944Z.json"
+    },
+    {
+      "status": "failed",
+      "max_rows": 4,
+      "concurrency": 4,
+      "queue_capacity": 4,
+      "max_output_tokens": 4096,
+      "artifact": "raw/medec-filter-map-map-failed-20261102T155419Z.json"
+    }
+  ],
+  "notes": [
+    "vLLM was restarted between completed runs to reset prefix-cache state.",
+    "Tuple required a 16K context because its map length retry requested 8192 output tokens.",
+    "Both block attempts failed atomically before returning a successful full-query result."
+  ]
+}

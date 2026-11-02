@@ -1,0 +1,87 @@
+{
+  "benchmark": "MEDEC filter_map_map",
+  "mode": "block",
+  "status": "failed",
+  "request": {
+    "data_path": "/workspace/medec/MEDEC-TrainingSet-1000.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      }
+    ],
+    "blocking": false,
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+  },
+  "http_status": 502,
+  "query_id": "query-bd79d219b37f42b8a6d76f728271d100",
+  "query_elapsed_seconds": 2894.8295,
+  "error": "Block output validation rejected a length-terminated completion; exact response body and block ID were not captured because the SSH session had reset and the client attempted to print before saving its failure artifact.",
+  "finish_reason_counts_at_http_response": {
+    "stop": 191,
+    "length": 2,
+    "abort": 0,
+    "error": 0
+  },
+  "finish_reason_counts_after_sibling_requests_drained": {
+    "stop": 191,
+    "length": 3,
+    "abort": 0,
+    "error": 0
+  },
+  "query_work_metrics": {
+    "prompt_tokens": 274325,
+    "decode_tokens": 66882,
+    "prefill_tokens_computed": 250901,
+    "prefix_tokens_reused": 23712,
+    "prefill_time_seconds": 37.1071,
+    "decode_time_seconds": 6289.7187,
+    "inference_time_seconds": 6326.8257,
+    "elapsed_seconds": 2894.8295,
+    "preemptions": 0,
+    "kv_blocks_evicted": 0
+  },
+  "response_text": null,
+  "artifacts": [
+    "vllm-server-block-16384.log",
+    "block-client-16384.log"
+  ]
+}

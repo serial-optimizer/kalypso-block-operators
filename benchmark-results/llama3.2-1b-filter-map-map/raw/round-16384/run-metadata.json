@@ -1,0 +1,47 @@
+{
+  "date_utc": "2026-11-02",
+  "host": {
+    "instance_id": 58850718,
+    "offer_id": 45604045,
+    "gpu": "RTX A2000",
+    "vram_gib": 12,
+    "compute_capability": "8.6",
+    "cpu": "AMD Ryzen 5 5600X",
+    "effective_cpu_cores": 6,
+    "dph_total_usd": 0.0599259259
+  },
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "server": {
+    "max_model_len": 32768,
+    "max_num_seqs": 4,
+    "gpu_memory_utilization": 0.8,
+    "attention_backend": "TRITON_ATTN",
+    "prefix_caching": true
+  },
+  "tuple": {
+    "status": "complete",
+    "client_latency_sec": 209.031,
+    "server_latency_sec": 208.96,
+    "input_rows": 1000,
+    "output_rows": 985,
+    "accuracy": 0.573,
+    "artifact": "tuple/medec-filter-map-map-tuple-20261102T165029Z.json"
+  },
+  "block": {
+    "status": "failed",
+    "max_rows": 4,
+    "concurrency": 4,
+    "queue_capacity": 4,
+    "max_output_tokens": 16384,
+    "query_elapsed_sec": 2894.8295,
+    "http_status": 502,
+    "length_terminations": 2,
+    "length_terminations_after_drain": 3,
+    "artifact": "block-failed-20261102.json"
+  },
+  "notes": [
+    "A fresh vLLM process was used between tuple and block runs to reset prefix caching.",
+    "The full block comparison returned no rows because the pipeline rejects length-terminated completions atomically.",
+    "The HTTP response body was not captured: the interactive SSH connection reset during the run, and the client printed the error before it saved the failure artifact. The client was changed to persist failure artifacts before printing."
+  ]
+}

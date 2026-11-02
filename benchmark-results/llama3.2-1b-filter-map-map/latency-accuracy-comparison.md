@@ -36,3 +36,28 @@ During block decoding the EngineCore saturated approximately one CPU core while 
 ## Configuration and artifacts
 
 The host was an RTX 2070 Super with 8 GiB VRAM at about $0.0794/hour. Both modes used Llama 3.2 1B Instruct, vLLM `max_model_len=16384`, `max_num_seqs=4`, Triton attention, and prefix caching. See [run metadata](run-metadata.json) and [raw artifacts](raw/).
+
+## 16,384-token retry on RTX A2000
+
+The tuple baseline was rerun on the same RTX A2000 host and server settings as
+the block attempt. It completed in 209.0 seconds on all 1,000 inputs, returned
+985 rows, and reached 57.3% filter accuracy. Its full response is saved under
+[`raw/round-16384/tuple`](raw/round-16384/tuple/).
+
+The block attempt used four-row blocks, concurrency four, a 16,384-token
+whole-block output cap, and a 32K context window. It returned HTTP 502 after
+2,894.8 seconds (48.2 minutes). Strict validation rejected length-terminated
+output; vLLM recorded two `finish_reason=length` requests when the endpoint
+failed and three after sibling requests drained. The run processed 274,325
+prompt tokens and 66,882 generated tokens before the endpoint returned the
+error. It did not return any partial rows, so there is no block accuracy or
+valid latency result. The failure duration was about 13.9 times the successful
+tuple duration, but this is not a valid latency comparison.
+
+This attempt did not need more VRAM: the 12 GiB RTX A2000 completed the 32K
+server startup and kept KV-cache usage well below capacity. The limit remained
+length-terminated block output. The SSH session reset while the request was
+running, and the client printed its HTTP error before persisting its failure
+artifact; the server logs and query work metrics were retained, but the exact
+HTTP response body was not. The client now saves a failed response before
+printing it. See [round metadata and failure record](raw/round-16384/).

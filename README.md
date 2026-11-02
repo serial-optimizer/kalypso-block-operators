@@ -263,11 +263,15 @@ while it remains rented. The client accepts `--endpoint`, `--data-path`,
 The original `client_medec_filter_map_map.py` workload can run either the
 existing tuple path or the block filter → sentence-ID map → correction map
 path. It reads the same three operation prompts and the same CSV in both modes.
-Use the same vLLM server settings for both runs, including a 16K context and
+Use the same vLLM server settings for both runs, including a 32K context and
 `--max-num-seqs 4`; the tuple `SemMap` length retry can request 8,192 output
-tokens, so a 4K context makes the full tuple workload fail. Block stages use
-concurrency four by default. The client saves the full request/response and a
-summary when `MEDEC_RESULTS_DIR` is set.
+tokens, and this comparison reserves 16,384 output tokens per block. A 32K
+context leaves room for the block prompt plus its full output allowance. Block
+stages use concurrency four by default. The client saves the full
+request/response and a summary when `MEDEC_RESULTS_DIR` is set.
+`MEDEC_BLOCK_MAX_OUTPUT_TOKENS` is the cap for the entire block response,
+including row IDs, delimiters, and all mapped values; it is not multiplied by
+the number of rows in the block.
 
 For example, start the server with:
 
@@ -277,7 +281,7 @@ VLLM_ENABLE_V1_MULTIPROCESSING=0 vllm serve \
   --tensor-parallel-size 1 \
   --gpu-memory-utilization 0.8 \
   --enable-prefix-caching \
-  --max-model-len 16384 \
+  --max-model-len 32768 \
   --max-num-seqs 4 \
   --attention-backend TRITON_ATTN \
   --port 8003
@@ -299,7 +303,7 @@ MEDEC_BLOCK_EXECUTION=1 \
 MEDEC_BLOCK_MAX_ROWS=4 \
 MEDEC_BLOCK_CONCURRENCY=4 \
 MEDEC_BLOCK_QUEUE_CAPACITY=4 \
-MEDEC_BLOCK_MAX_OUTPUT_TOKENS=2048 \
+MEDEC_BLOCK_MAX_OUTPUT_TOKENS=16384 \
 MEDEC_CSV=/workspace/medec/MEDEC-TrainingSet-1000.csv \
 MEDEC_RESULTS_DIR=benchmark-results/filter-map-map-block \
 python vllm/kalypso/benchmark/client_medec_filter_map_map.py \

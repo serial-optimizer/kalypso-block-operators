@@ -257,12 +257,12 @@ class SemanticQueryBuilder:
         try:
             response.raise_for_status()
         except requests.HTTPError:
+            _save_failed_attempt(payload, self.block_execution, elapsed, response)
             print(
                 f"Semantic endpoint error ({response.status_code}): "
                 f"{response.text[:4000]}",
                 flush=True,
             )
-            _save_failed_attempt(payload, self.block_execution, elapsed, response)
             raise
         print(f"Request latency: {elapsed:.3f} seconds")
         return response.json(), elapsed

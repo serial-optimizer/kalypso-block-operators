@@ -314,7 +314,7 @@ def test_failed_stage_cancels_workers_and_releases_acquired_leases():
     assert memory.allocations == memory.releases
 
 
-def test_filter_map_map_keeps_map_history_row_local_and_returns_transformed_rows():
+def test_filter_map_map_keeps_map_results_row_local_and_returns_transformed_rows():
     class RecordingTokenizer(FakeTokenizer):
         def __init__(self):
             self.messages = []
@@ -335,11 +335,11 @@ def test_filter_map_map_keeps_map_history_row_local_and_returns_transformed_rows
                 response = "\n".join(f"{row_id}: TRUE" for row_id in ids)
             elif call_number == 1:
                 response = "\n".join(
-                    f'{row_id}: "Sentence for {row_id}"' for row_id in ids
+                    f"{row_id}: Sentence for {row_id}" for row_id in ids
                 )
             else:
                 response = "\n".join(
-                    f'{row_id}: "Correction for {row_id}"' for row_id in ids
+                    f"{row_id}: Correction for {row_id}" for row_id in ids
                 )
             return SimpleNamespace(
                 text=response,
@@ -394,7 +394,8 @@ def test_filter_map_map_keeps_map_history_row_local_and_returns_transformed_rows
         assert f"report {int(row_id[1:])}" in second_map_payload
         assert f"Sentence for {row_id}" in second_map_payload
         assert f"Correction for {row_id}" not in second_map_payload
-    assert '"prior_map_results"' in tokenizer.messages[-1][2]["content"]
+    assert "PRIOR MAP RESULTS:" in tokenizer.messages[-1][2]["content"]
+    assert "Instruction: sentence ID" in tokenizer.messages[-1][2]["content"]
     assert "keep" not in second_map_payload
     assert "Return only TRUE or FALSE" not in second_map_payload
 

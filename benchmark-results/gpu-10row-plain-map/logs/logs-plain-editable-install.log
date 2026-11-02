@@ -1,0 +1,52 @@
+Using Python 3.11.14 environment at: /opt/conda
+Resolved 177 packages in 48.37s
+   Building vllm @ file:///workspace/kalypso
+Downloading numpy (16.0MiB)
+Downloading llvmlite (40.4MiB)
+Downloading cuda-bindings (6.8MiB)
+Downloading nvidia-cutlass-dsl-libs-base (2.9MiB)
+Downloading nvidia-cudnn-frontend (11.1MiB)
+Downloading nvidia-cutlass-dsl-libs-core (1.6MiB)
+Downloading apache-tvm-ffi (3.2MiB)
+Downloading ray (75.1MiB)
+Downloading cupy-cuda12x (130.3MiB)
+Downloading nvidia-cutlass-dsl-libs-cu13 (87.7MiB)
+Downloading nvidia-cutlass-dsl-libs-cu12 (87.5MiB)
+Downloading flashinfer-python (6.7MiB)
+Downloading numba (3.7MiB)
+ Downloading nvidia-cutlass-dsl-libs-core
+ Downloading nvidia-cutlass-dsl-libs-base
+ Downloading apache-tvm-ffi
+ Downloading cuda-bindings
+ Downloading numba
+ Downloading nvidia-cudnn-frontend
+ Downloading flashinfer-python
+ Downloading numpy
+ Downloading llvmlite
+ Downloading ray
+ Downloading nvidia-cutlass-dsl-libs-cu13
+ Downloading nvidia-cutlass-dsl-libs-cu12
+ Downloading cupy-cuda12x
+      Built vllm @ file:///workspace/kalypso
+Prepared 18 packages in 1m 48s
+Uninstalled 1 package in 60ms
+Installed 18 packages in 277ms
+ + apache-tvm-ffi==0.1.15.post2
+ + cuda-bindings==13.4.4
+ + cuda-pathfinder==1.8.5
+ + cupy-cuda12x==14.2.0
+ + flashinfer-python==0.5.3
+ + llvmlite==0.44.0
+ + numba==0.61.2
+ - numpy==2.3.3 (from file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_numpy_1757505084/work/dist/numpy-2.3.3-cp311-cp311-linux_x86_64.whl)
+ + numpy==2.2.6
+ + nvidia-cudnn-frontend==1.32.1
+ + nvidia-cutlass-dsl==4.8.1
+ + nvidia-cutlass-dsl-libs-base==4.8.1
+ + nvidia-cutlass-dsl-libs-core==4.8.1
+ + nvidia-cutlass-dsl-libs-cu12==4.8.1
+ + nvidia-cutlass-dsl-libs-cu13==4.8.1
+ + nvidia-ml-py==13.615.71
+ + ray==2.59.0
+ + tabulate==0.10.0
+ + vllm==0.1.dev12405+g28a8a5471.d20261102.precompiled (from file:///workspace/kalypso)

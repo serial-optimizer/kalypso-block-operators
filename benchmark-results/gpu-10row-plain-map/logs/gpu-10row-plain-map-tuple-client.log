@@ -1,0 +1,47 @@
+{
+  "data_path": "/workspace/kalypso/benchmark-results/gpu-10row-nonblocked/input/MEDEC-10.csv",
+  "ops": [
+    {
+      "op": "sem_filter",
+      "args": {
+        "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE."
+      }
+    },
+    {
+      "op": "sem_map",
+      "args": {
+        "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation."
+      }
+    },
+    {
+      "op": "sem_map",
+      "args": {
+        "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation."
+      }
+    }
+  ],
+  "blocking": false,
+  "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+}
+Request latency: 7.342 seconds
+
+Response Summary:
+{
+  "request_id": "b795790e47b14ffaa93a6e7da3a93dcc",
+  "predicate_result": null,
+  "num_output_rows": 10,
+  "latency_sec": 7.332,
+  "response_keys": [
+    "blocking",
+    "data_path",
+    "latency_sec",
+    "model_name",
+    "num_output_rows",
+    "ops",
+    "request_id",
+    "results"
+  ]
+}
+
+Total request time: 7.342 seconds
+Benchmark artifact: /workspace/kalypso/benchmark-results/gpu-10row-plain-map/tuple/medec-filter-map-map-tuple-20261102T204517Z.json

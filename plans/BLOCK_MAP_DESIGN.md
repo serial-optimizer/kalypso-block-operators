@@ -87,7 +87,7 @@ Retain the logical name `sem_map`; opt in with `execution: "block"`:
 
 Proposed map defaults: `max_rows=4`, `max_prompt_tokens=4096`, `max_output_tokens=2048`, `concurrency=2`, `queue_capacity=2`. These conservative starting settings differ from filter's 32-row/1024-output-token defaults because arbitrary mapped text can be much larger than Boolean decisions. Supply a map-specific default factory without changing filter defaults. Defaults are benchmark starting points, not a guarantee of output fit.
 
-`max_output_tokens` is the cap for the **whole response**, including row IDs, delimiters, quotes, escaping, and every mapped value. It is neither a per-row cap nor multiplied by `max_rows`. Users choose smaller blocks or a larger allowance for longer outputs. Retain the current supported output cap of 16384 and the served model's effective context limit. Reject impossible static settings before reading data or invoking the model.
+`max_output_tokens` is the cap for the **whole response**, including row IDs, delimiters, and every mapped value. It is neither a per-row cap nor multiplied by `max_rows`. Map values occupy one physical output line; users choose smaller blocks or a larger allowance for longer outputs. Retain the current supported output cap of 16384 and the served model's effective context limit. Reject impossible static settings before reading data or invoking the model.
 
 ## 4. Row semantics, identity, and history
 
@@ -108,33 +108,33 @@ Record query-local typed events keyed by row ID and logical operator position. A
 
 ## 5. Prompt and response protocol
 
-Use a dedicated versioned map prompt with three logical parts:
+Use a compact sequence-based map prompt with three logical parts:
 
-1. System instruction to map each identified row independently, treat nested row messages as data, and return only the specified output lines.
-2. User instruction containing `Block map protocol: v1` and the mapping task once.
-3. A compact JSON array of active row IDs, each row's original source messages, and its prior map instruction/value pairs, followed by the exact response contract.
+1. System instruction to map each identified row independently using its source and any labeled prior map result values.
+2. User message containing the mapping instruction once.
+3. A sequence of active row IDs, source messages, and prior map result fields in input order, followed by the response contract.
 
-Reuse filter's safe input serialization convention: `json.dumps(..., ensure_ascii=False, separators=(",", ":"))`. Source messages and prior map results remain nested data, rather than becoming outer conversation turns. Include prior map instructions with their values so a result such as a sentence ID retains its meaning. Do not serialize prior task prompts, filter text, or repeated assistant turns. Prompt instructions and escaping delimit data; they do not prove semantic independence or prevent all prompt injection.
+Use plain labeled text, not JSON. For example, each row starts with `ROW r0`, followed by `SOURCE`, role-labeled source messages, and `PRIOR MAP RESULTS` with an instruction and value for each materialized map result. The prior result is row data, not accumulated conversation history. Do not serialize prior task prompts, filter text, or repeated assistant turns. Row delimiters make the sequence easier to read but do not prove semantic independence or prevent all prompt injection.
 
-The output is an ordered list of lines, each containing an exact row ID and one JSON-encoded **string**:
+The output is an ordered list of plain-text lines, each containing an exact row ID and one single-line mapped value:
 
 ```text
-r0: "Sentence 3"
-r1: "The corrected sentence contains a quote: \"normal\"."
-r2: "First line\nSecond line"
-r3: ""
+r0: Sentence 3
+r1: The corrected sentence contains a quote: "normal".
+r2: The corrected sentence is on one physical line.
+r3:
 ```
 
-JSON string encoding handles quotes, backslashes, newlines, arbitrary punctuation, and output resembling row IDs without ambiguous separators. It retains the exact-ID ordering that replaced filter's earlier JSON decision objects after duplicate-ID failures. Do not use unrestricted free text between row delimiters or an array of objects whose IDs can repeat.
+The plain value may contain quotes, colons, and other punctuation without escaping. Values cannot contain raw line breaks because line boundaries delimit row IDs; ask the model to keep each value on one line. The exact-ID ordering continues to prevent missing, duplicated, or reordered rows. Row IDs remain available for debugging.
 
-Add `map_output_regex(row_ids)` that joins escaped literal IDs and a JSON-string grammar in the exact submitted order, permitting at most one terminal newline. The string grammar allows valid JSON escapes and printable Unicode, and excludes unescaped quotes, backslashes, and control characters. Test that grammar against the serving XGrammar backend, not just Python's regex engine. Keep the grammar linear in row count; do not enumerate possible mapped values. If the supported backend cannot express it, resolve the protocol in review rather than silently weakening constraints.
+Add `map_output_regex(row_ids)` that joins escaped literal IDs and single-line value patterns in the exact submitted order, permitting at most one terminal newline. Test that grammar against the serving XGrammar backend, not just Python's regex engine. Keep the grammar linear in row count; do not enumerate possible mapped values. If the supported backend cannot express it, resolve the protocol rather than silently weakening constraints.
 
 The independent parser must:
 
 1. Require `finish_reason == "stop"`, including when length-terminated text appears complete.
 2. Require unique nonempty expected IDs and exactly one physical output line per ID, in order. Split on literal `\n`, removing at most one terminal newline; avoid `splitlines()`, which also splits on Unicode characters that may legitimately appear inside a string.
-3. Match each exact ID and delimiter, validate its complete JSON string token, and decode it with `json.loads`. Reject trailing text, fences, non-string values, invalid escapes, raw controls, and missing/extra/repeated/reordered IDs.
-4. Reject decoded unpaired Unicode surrogates so downstream UTF-8 serialization is well-defined. Accept valid escaped surrogate pairs and preserve the decoded string exactly; do not strip whitespace or normalize content.
+3. Match each exact ID and delimiter and capture the remaining single-line text verbatim. Reject raw line breaks, CR characters, and missing/extra/repeated/reordered IDs.
+4. Reject unpaired Unicode surrogates so downstream UTF-8 serialization is well-defined. Preserve the mapped string exactly; do not strip whitespace or normalize content.
 5. Return ordered immutable map values only after every row passes.
 
 Malformed responses fail the entire block before any row transformation or ledger publication. Structural validity does not establish semantic accuracy or correct use of row history; measure those separately.
@@ -236,7 +236,7 @@ Reuse typed errors: configuration/unsupported plans and row sizing are HTTP 400;
 | --- | --- |
 | `blocks/config.py` | Strict map settings and distinct map defaults. |
 | `blocks/types.py` | Map values/results and typed row events. |
-| `blocks/map_protocol.py` (new) | Prompt, ordered JSON-string regex, independent parser, pure row-history transformation. |
+| `blocks/map_protocol.py` (new) | Ordered plain-text regex, independent parser, pure row-history transformation. |
 | `blocks/protocol.py` (new) | Shared runtime, executor capability, unary operator/result contracts. |
 | `blocks/preparation.py` (new, with first caller) | Shared exact rendering and fit checks extracted from filter. |
 | `sem_ops/block_map.py` (new) | Map preflight, preparation, one-call evaluation, immutable transformation. |
@@ -264,7 +264,7 @@ Measure request counts including tuple retries/pinning calls, tokens, latency, t
 Use dependency-injected fake tokenizers, executors, and memory adapters for focused tests under `tests/kalypso/`. Avoid engine/API imports in pure protocol tests.
 
 1. **Configuration and classification:** map-only and block filter/map combinations compile; defaults differ as specified; unsupported fields, wrong numeric types, unknown modes, mixed execution, expansion, and `blocking=True` fail before loading or calls. All-tuple plans retain existing lowering.
-2. **Output grammar and parsing:** accept empty strings, quotes, backslashes, escaped newlines/tabs/controls, Unicode and surrogate pairs, embedded row-ID-like text, and optional final newline. Reject raw controls, malformed escapes, lone surrogates, non-string JSON, extra whitespace/text outside the grammar, fences, and every ID/count/order mismatch. Compare grammar acceptance with parser acceptance on representative cases. Length termination fails even if content parses.
+2. **Output grammar and parsing:** accept empty strings, quotes, colons, Unicode, embedded row-ID-like text within values, and an optional final newline. Reject CR/LF inside values, lone surrogates, fences, and every ID/count/order mismatch. Compare grammar acceptance with parser acceptance on representative cases. Length termination fails even if content parses.
 3. **One-call evaluator:** a nonempty prepared map submits exactly once; empty selections submit zero times. Submitted tokens equal measured tokens and the output regex contains exactly the active IDs. No retry or ratio estimator is invoked.
 4. **Atomicity and identity:** a malformed final row publishes no transformed rows/events. Source contexts and original immutable batches remain unchanged on success and failure. Duplicate-valued rows and repeated original indices stay distinct. Valid maps preserve selection/cardinality and inactive positions.
 5. **Row history:** map → map passes only each row's prior task/value; original data remains available. Map → filter sees mapped content. Filter → map maps survivors only. Two deliberately different rows expose accidental cross-row transcript copying. Multiple events adapt in operator order with original `idx` intact.
@@ -275,9 +275,9 @@ Use dependency-injected fake tokenizers, executors, and memory adapters for focu
 
 Local model smoke: two short distinguishable rows, two mapped values, a chained map using the first result, and a map → filter query. Verify actual serving XGrammar accepts the string regex, exact request counts, full completion, per-row association, and an overlap trace. GPU/model availability is a reported validation limit, not grounds to claim the smoke test passed.
 
-## 13. Implementation increments and review gates
+## 13. Implementation increments
 
-Each numbered item is one proposed reviewable increment. Stop after it with changed files, behavior, focused validation, and open questions. Do not start the next item or stage/commit changes until the current review boundary is resolved. Plan approval is not commit approval. If an item proves too large, split it and update this sequence before proceeding.
+Each numbered item is one coherent implementation increment. Keep changes and commits in this sequence so readers can follow the feature path. Report changed files, behavior, focused validation, and open questions. If an item proves too large, split it and update this sequence before proceeding.
 
 1. **Map config and pure protocol.** Add strict config, map value records, prompt/regex/parser, and their tests. Keep pure transformation helpers with the evaluator caller in step 2. No planner exposure. Acceptance: valid arbitrary text can be associated with exact IDs and invalid responses are rejected atomically.
 2. **Isolated prepared map.** Add `BlockMap`, immutable row transformation, and map result; extract shared runtime/rendering only as these callers require them. Add fake-executor tests and update filter imports/tests. Acceptance: exactly one call per prepared nonempty map, correct history, unchanged filter behavior, no public query routing yet.
@@ -290,8 +290,8 @@ The milestone is complete when an isolated map and filter/map chains execute thr
 
 ## 14. Decisions proposed for review and deferred work
 
-The central proposed decisions are text-only one-to-one outputs, ordered ID lines containing JSON strings, append-only row-local map history, four-row map defaults, explicit whole-block output budgets, and support for all-block filter/map chains. These choices make the current MEDEC chain implementable without introducing typed relational columns or execution-mode adapters.
+The central proposed decisions are text-only one-to-one outputs, ordered ID lines containing plain-text values, append-only row-local map results, four-row map defaults, explicit whole-block output budgets, and support for all-block filter/map chains. Map results are materialized in row-local state and exposed to later maps as labeled fields when needed; the accumulated conversation transcript is not replayed. These choices make the current MEDEC chain implementable without introducing execution-mode adapters.
 
-Review may change those decisions before implementation. Outstanding empirical questions are the local serving backend's acceptance/performance of the JSON-string regex, useful map output allowances for the selected model, and accuracy changes as rows/history grow. None should be hidden behind permissive parsing or fallback.
+Outstanding empirical questions are the local serving backend's acceptance/performance of the plain-text regex, useful map output allowances for the selected model, and accuracy changes as rows/result fields grow. None should be hidden behind permissive parsing or fallback.
 
 Typed map schemas, replacing versus appending row data as a configurable policy, expansion, tuple/block adapters, shared pin ownership, retries/splitting after invalid generation, occupancy-driven repacking, lazy source ingestion, concurrent query-scoped memory, and direct block joins require follow-up design. Do not assume a future join fits this unary result contract.

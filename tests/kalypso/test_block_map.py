@@ -74,11 +74,16 @@ def test_prepare_uses_exact_tokens_whole_block_output_cap_and_map_protocol():
     assert call.output_regex.startswith(r"r0: ")
     messages = runtime.tokenizer.messages
     assert [message["role"] for message in messages] == ["system", "user", "user"]
-    assert '"id":"r0"' in messages[2]["content"]
+    prompt = messages[2]["content"]
+    assert "ROW r0" in prompt
+    assert "ROW r1" in prompt
+    assert "SOURCE:\n[user]\nreport zero" in prompt
+    assert "PRIOR MAP RESULTS: none" in prompt
+    assert '"id"' not in prompt
 
 
 def test_evaluate_makes_one_call_and_appends_only_each_rows_own_value():
-    executor = FakeExecutor('r0: "first"\nr1: "second"')
+    executor = FakeExecutor("r0: first\nr1: second")
     runtime = make_runtime(executor)
     original = make_batch()
     call = make_operator().prepare(original, runtime)

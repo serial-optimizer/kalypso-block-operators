@@ -1,0 +1,72 @@
+{
+  "data_path": "/workspace/kalypso/benchmark-results/gpu-10row-nonblocked/input/MEDEC-10.csv",
+  "ops": [
+    {
+      "op": "sem_filter",
+      "args": {
+        "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+        "execution": "block",
+        "block": {
+          "max_rows": 4,
+          "max_prompt_tokens": 4096,
+          "max_output_tokens": 16384,
+          "concurrency": 4,
+          "queue_capacity": 4
+        }
+      }
+    },
+    {
+      "op": "sem_map",
+      "args": {
+        "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.",
+        "execution": "block",
+        "block": {
+          "max_rows": 4,
+          "max_prompt_tokens": 4096,
+          "max_output_tokens": 16384,
+          "concurrency": 4,
+          "queue_capacity": 4
+        }
+      }
+    },
+    {
+      "op": "sem_map",
+      "args": {
+        "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.",
+        "execution": "block",
+        "block": {
+          "max_rows": 4,
+          "max_prompt_tokens": 4096,
+          "max_output_tokens": 16384,
+          "concurrency": 4,
+          "queue_capacity": 4
+        }
+      }
+    }
+  ],
+  "blocking": false,
+  "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+}
+Request latency: 4.577 seconds
+
+Response Summary:
+{
+  "request_id": "e5a50a716794407f9eb7d663cba73adb",
+  "predicate_result": null,
+  "num_output_rows": 3,
+  "latency_sec": 4.569,
+  "response_keys": [
+    "block_stats",
+    "blocking",
+    "data_path",
+    "latency_sec",
+    "model_name",
+    "num_output_rows",
+    "ops",
+    "request_id",
+    "results"
+  ]
+}
+
+Total request time: 4.577 seconds
+Benchmark artifact: /workspace/kalypso/benchmark-results/gpu-10row-plain-map/block/medec-filter-map-map-block-20261102T204623Z.json

@@ -2,26 +2,26 @@
 
 from __future__ import annotations
 
-import json
 import re
 
 from vllm.kalypso.blocks.errors import BlockOutputError
 from vllm.kalypso.blocks.types import MapValue
 
 
-# JSON string contents: printable Unicode except quote/backslash, or a valid
-# JSON escape. This remains linear in the number of submitted row IDs.
-_JSON_STRING = r'"(?:[^"\\\x00-\x1f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"'
+# Keep each result on one physical line so row IDs remain unambiguous.
+_MAP_VALUE = r"[^\x0A\x0D]*"
 
 
 def map_output_regex(row_ids: tuple[str, ...]) -> str:
-    """Build an ordered constrained-decoding regex for these row IDs."""
-    if not row_ids or any(not row_id for row_id in row_ids):
-        raise ValueError("a map regex requires nonempty row IDs")
+    """Build an ordered line protocol regex for these row IDs."""
+    if not row_ids or any(
+        not row_id or "\n" in row_id or "\r" in row_id for row_id in row_ids
+    ):
+        raise ValueError("a map regex requires nonempty single-line row IDs")
     if len(set(row_ids)) != len(row_ids):
         raise ValueError("row IDs must be unique")
     lines = r"\n".join(
-        rf"{re.escape(row_id)}: {_JSON_STRING}" for row_id in row_ids
+        rf"{re.escape(row_id)}: {_MAP_VALUE}" for row_id in row_ids
     )
     return lines + r"\n?"
 
@@ -48,13 +48,19 @@ def parse_map_response(
     finish_reason: str,
     block_id: str | None = None,
 ) -> tuple[MapValue, ...]:
-    """Validate all ordered values atomically and decode JSON string tokens."""
+    """Validate all ordered single-line values atomically."""
     if finish_reason != "stop":
         raise BlockOutputError(
             f"expected finish_reason 'stop', got {finish_reason!r}", block_id
         )
-    if not row_ids or any(not row_id for row_id in row_ids) or len(set(row_ids)) != len(row_ids):
-        raise BlockOutputError("submitted row IDs must be nonempty and unique", block_id)
+    if (
+        not row_ids
+        or any(not row_id or "\n" in row_id or "\r" in row_id for row_id in row_ids)
+        or len(set(row_ids)) != len(row_ids)
+    ):
+        raise BlockOutputError(
+            "submitted row IDs must be nonempty, single-line, and unique", block_id
+        )
 
     lines = response.split("\n")
     if lines and lines[-1] == "":
@@ -66,14 +72,11 @@ def parse_map_response(
 
     values = []
     for expected_id, line in zip(row_ids, lines, strict=True):
-        match = re.fullmatch(rf"{re.escape(expected_id)}: ({_JSON_STRING})", line)
+        match = re.fullmatch(rf"{re.escape(expected_id)}: ({_MAP_VALUE})", line)
         if match is None:
-            raise BlockOutputError(f"expected a JSON string for row {expected_id}", block_id)
-        try:
-            value = json.loads(match.group(1))
-        except json.JSONDecodeError as exc:
-            raise BlockOutputError(f"invalid JSON string for row {expected_id}", block_id) from exc
-        if not isinstance(value, str) or _contains_unpaired_surrogate(value):
+            raise BlockOutputError(f"expected a single-line value for row {expected_id}", block_id)
+        value = match.group(1)
+        if _contains_unpaired_surrogate(value):
             raise BlockOutputError(f"invalid Unicode string for row {expected_id}", block_id)
         values.append(MapValue(expected_id, value))
     return tuple(values)

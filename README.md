@@ -317,13 +317,33 @@ includes the whole three-stage query. A map row is valid when each stage adds
 one `SemMap` result for it; accuracy and complete-map row counts are reported
 separately so dropped or failed rows are visible.
 
-Block map prompts include each active row's original source messages and
-previous map instruction/result pairs. They omit the accumulated operation
-transcript, such as earlier task prompts and unrelated filter output. The
-adapter still retains that row-local transcript in its final `input_context`.
-A structurally valid map response may still contain the wrong semantic value;
-the output grammar validates row IDs and string encoding, not whether a value
-is a sentence ID or a corrected sentence.
+Block map prompts list each active row's source messages and prior map results
+as labeled text fields; they do not use JSON or replay the accumulated
+operation transcript. Results are materialized in row-local `map_results` and
+the query result ledger. For example, the correction map needs the materialized
+sentence-ID result, so the executor includes it as a labeled field in the model
+prompt; the model cannot read executor memory directly. The adapter retains
+the row-local transcript in final `input_context`. The output grammar validates
+row IDs and single-line values, not whether a value is a sentence ID or
+corrected sentence.
+
+A two-map prompt has this shape:
+
+```text
+Mapping instruction: Correct the sentence identified in the prior result.
+
+ROWS IN INPUT ORDER:
+ROW r0
+SOURCE:
+[user]
+Clinical note with numbered sentences ...
+PRIOR MAP RESULTS:
+Instruction: Identify the sentence ID with the medical error.
+Value: 3
+
+Return one line per row in the same order as `row-id: mapped value`.
+r0: The corrected sentence goes here.
+```
 
 For detailed information on the experiment setup, please refer to the paper.
 

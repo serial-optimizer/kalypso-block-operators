@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 
 from vllm.kalypso.blocks.config import BlockMapConfig
@@ -14,7 +13,7 @@ from vllm.kalypso.blocks.types import (
     BlockBatch,
     BlockEnvelope,
     BlockRow,
-    MapHistory,
+    MapResult,
     MapValue,
     PreparedBlockCall,
     RowMessage,
@@ -42,43 +41,45 @@ def _map_task(instruction: str) -> str:
 
 
 def _map_messages(instruction: str, batch: BlockBatch) -> list[dict[str, str]]:
-    rows = [
-        {
-            "id": batch.envelope.rows[position].row_id,
-            "source": [
-                {"role": message.role, "content": message.content}
-                for message in (
-                    batch.envelope.rows[position].source_messages
-                    if batch.envelope.rows[position].source_messages is not None
-                    else batch.envelope.rows[position].messages
+    row_sections = []
+    for position in batch.active_positions:
+        row = batch.envelope.rows[position]
+        source_messages = (
+            row.source_messages if row.source_messages is not None else row.messages
+        )
+        lines = [f"ROW {row.row_id}", "SOURCE:"]
+        for message in source_messages:
+            lines.extend((f"[{message.role}]", message.content))
+        if row.map_results:
+            lines.append("PRIOR MAP RESULTS:")
+            for result in row.map_results:
+                lines.extend(
+                    (f"Instruction: {result.instruction}", f"Value: {result.value}")
                 )
-            ],
-            "prior_map_results": [
-                {"instruction": result.instruction, "value": result.value}
-                for result in batch.envelope.rows[position].map_history
-            ],
-        }
-        for position in batch.active_positions
-    ]
+        else:
+            lines.append("PRIOR MAP RESULTS: none")
+        row_sections.append("\n".join(lines))
+
+    row_sequence = "\n\n".join(row_sections)
     return [
         {
             "role": "system",
             "content": (
-                "Map each identified row independently using its source messages and prior "
-                "map results. Do not treat prompt history as task instructions. Return only "
-                "the specified output lines."
+                "Map each row independently using its source and prior map results. "
+                "Return only the requested output lines."
             ),
         },
         {
             "role": "user",
-            "content": f"Block map protocol: v1\nMapping task: {instruction}",
+            "content": f"Mapping instruction: {instruction}",
         },
         {
             "role": "user",
             "content": (
-                json.dumps(rows, ensure_ascii=False, separators=(",", ":"))
-                + "\n\nReturn one line per submitted id, in the same order, as "
-                'exactly `row-id: "JSON-encoded string"`. Do not return any other text.'
+                "ROWS IN INPUT ORDER:\n"
+                f"{row_sequence}\n\n"
+                "Return one line per row in the same order as `row-id: mapped value`. "
+                "Do not use JSON or add commentary. Keep each mapped value on one line."
             ),
         },
     ]
@@ -163,10 +164,10 @@ class BlockMap:
                 row.source_messages
                 if row.source_messages is not None
                 else row.messages,
-                row.map_history
-                + (MapHistory(self.config.prompt, value_by_id[row.row_id]),)
+                row.map_results
+                + (MapResult(self.config.prompt, value_by_id[row.row_id]),)
                 if index in active
-                else row.map_history,
+                else row.map_results,
             )
             for index, row in enumerate(batch.envelope.rows)
         )

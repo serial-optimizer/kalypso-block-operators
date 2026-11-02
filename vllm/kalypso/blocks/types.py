@@ -15,7 +15,7 @@ class RowMessage:
 
 
 @dataclass(frozen=True)
-class MapHistory:
+class MapResult:
     instruction: str
     value: str
 
@@ -27,7 +27,7 @@ class BlockRow:
     row_id: str
     messages: tuple[RowMessage, ...]
     source_messages: tuple[RowMessage, ...] | None = None
-    map_history: tuple[MapHistory, ...] = ()
+    map_results: tuple[MapResult, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,50 @@
+{
+  "date_utc": "2026-11-02",
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "input_csv_archive": "input/MEDEC-10.csv.gz",
+  "input_csv_for_client": "input/MEDEC-10.csv (decompress the archive before use)",
+  "input_rows": 10,
+  "provider": "Vast.ai",
+  "instance_id": 58874560,
+  "host_id": 154155,
+  "gpu": "RTX 2070",
+  "gpu_vram_gib": 8,
+  "gpu_fraction": 0.5,
+  "instance_price_usd_per_hour_including_disk": 0.06694444444444445,
+  "same_instance_for_both_modes": true,
+  "runs_sequential": true,
+  "vllm_restarted_between_runs": true,
+  "server": {
+    "tensor_parallel_size": 1,
+    "gpu_memory_utilization": 0.8,
+    "enable_prefix_caching": true,
+    "max_model_len": 32768,
+    "max_num_seqs": 4,
+    "attention_backend": "TRITON_ATTN"
+  },
+  "tuple": {
+    "artifact": "tuple/medec-filter-map-map-tuple-20261102T204517Z.json",
+    "client_latency_sec": 7.342,
+    "server_latency_sec": 7.332,
+    "output_rows": 10,
+    "filter_accuracy": 0.7
+  },
+  "block": {
+    "artifact": "block/medec-filter-map-map-block-20261102T204623Z.json",
+    "client_latency_sec": 4.577,
+    "server_latency_sec": 4.569,
+    "output_rows": 3,
+    "filter_accuracy": 0.4,
+    "max_rows": 4,
+    "max_prompt_tokens": 4096,
+    "max_output_tokens": 16384,
+    "concurrency": 4,
+    "queue_capacity": 4,
+    "prompt_tokens": 8714,
+    "generated_tokens": 90,
+    "calls_completed": 7,
+    "calls_failed": 0,
+    "map_output_protocol": "ordered row-id: single-line value"
+  },
+  "interpretation": "Block was faster in this single 10-row run but returned fewer rows, had lower filter accuracy, and produced unusable correction-map values; see comparison.md."
+}

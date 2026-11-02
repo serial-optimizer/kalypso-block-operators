@@ -18,22 +18,21 @@ def test_map_config_uses_separate_defaults_and_rejects_tuple_options():
         )
 
 
-def test_regex_tracks_exact_ids_in_order_and_json_strings():
-    pattern = map_output_regex(("r0", "r-1"))
-    assert pattern.startswith(r"r0: ")
-    assert r"\nr\-1: " in pattern
-    assert pattern.endswith(r"\n?")
+def test_regex_tracks_exact_ids_in_order_and_single_line_values():
+    assert map_output_regex(("r0", "r-1")) == (
+        r"r0: [^\x0A\x0D]*\nr\-1: [^\x0A\x0D]*\n?"
+    )
 
 
-def test_parser_decodes_values_without_normalizing_content():
+def test_parser_preserves_plain_text_values_without_normalizing_content():
     result = parse_map_response(
-        'r0: "Sentence 3"\nr1: "quote: \\"normal\\";\\nnext"\nr2: ""\n',
+        'r0: Sentence 3\nr1: quote: "normal"; next\nr2: \n',
         ("r0", "r1", "r2"),
         finish_reason="stop",
     )
     assert [(item.row_id, item.value) for item in result] == [
         ("r0", "Sentence 3"),
-        ("r1", 'quote: "normal";\nnext'),
+        ("r1", 'quote: "normal"; next'),
         ("r2", ""),
     ]
 
@@ -41,14 +40,13 @@ def test_parser_decodes_values_without_normalizing_content():
 @pytest.mark.parametrize(
     "response",
     [
-        'r0: "ok"\nr0: "duplicate"',
-        'r1: "wrong order"\nr0: "ok"',
-        'r0: "ok" extra',
-        'r0: 3',
-        'r0: "raw\nnewline"',
-        'r0: "\\q"',
-        'r0: "\\ud800"',
-        'r0: "ok"\nextra',
+        "r0: ok\nr0: duplicate",
+        "r1: wrong order\nr0: ok",
+        "wrong-id: value",
+        "r0: raw\nnewline",
+        "r0: raw\rvalue",
+        "r0: ok\nextra",
+        "r0 value",
     ],
 )
 def test_parser_rejects_malformed_or_incomplete_output(response):
@@ -56,9 +54,8 @@ def test_parser_rejects_malformed_or_incomplete_output(response):
         parse_map_response(response, ("r0",), finish_reason="stop")
 
 
-def test_parser_accepts_surrogate_pairs_and_rejects_length_finish():
-    assert parse_map_response(
-        r'r0: "\ud83d\ude00"', ("r0",), finish_reason="stop"
-    )[0].value == "😀"
+def test_parser_rejects_unpaired_surrogates_and_length_finish():
+    with pytest.raises(BlockOutputError, match="Unicode"):
+        parse_map_response("r0: \ud800", ("r0",), finish_reason="stop")
     with pytest.raises(BlockOutputError, match="finish_reason"):
-        parse_map_response('r0: "complete"', ("r0",), finish_reason="length")
+        parse_map_response("r0: complete", ("r0",), finish_reason="length")

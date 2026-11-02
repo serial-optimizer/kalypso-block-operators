@@ -1,0 +1,51 @@
+{
+  "benchmark": "MEDEC full 1,000-row block-filter versus standard semantic filter",
+  "run_date": "2026-11-02",
+  "model": "Qwen/Qwen3-8B",
+  "dataset": {
+    "source": "~/Downloads/medec.zip: medec/MEDEC-TrainingSet-1000.csv",
+    "rows": 1000,
+    "sha256": "4ead4b60cbd1ad49f794414809869504b42922ae0ebe3a8cd61a3bc982d8e40e"
+  },
+  "source": {
+    "commit": "307ac12b7",
+    "vllm_version": "0.1.dev12399+g307ac12b7.d20261102.precompiled"
+  },
+  "hardware": {
+    "provider": "Vast.ai",
+    "gpu": "NVIDIA RTX PRO 4000 Blackwell",
+    "vram_mib": 24467,
+    "compute_capability": "12.0",
+    "instance_hourly_usd_with_50_gib_disk": 0.3031481481
+  },
+  "server": {
+    "gpu_memory_utilization": 0.9,
+    "max_model_len": 4096,
+    "max_num_seqs": 4,
+    "attention_backend": "TRITON_ATTN",
+    "structured_outputs_backend": "xgrammar",
+    "prefix_caching": true
+  },
+  "comparison_controls": {
+    "same_host_and_model": true,
+    "same_predicate_text": true,
+    "qwen3_thinking_control": "/no_think appended to predicate in both modes",
+    "prefix_cache_cleared_between_modes": true,
+    "mode_order": ["blocked", "nonblocked"],
+    "runs_per_mode": 1,
+    "latency_excludes_server_startup": true
+  },
+  "blocked": {
+    "response_protocol": "ordered row-id list constrained with an XGrammar regex; each line is row-id: TRUE or row-id: FALSE",
+    "max_rows": 4,
+    "concurrency": 2,
+    "queue_capacity": 2,
+    "max_prompt_tokens": 3072,
+    "max_output_tokens": 256
+  },
+  "nonblocked": {
+    "execution": "one standard semantic-filter request per row",
+    "max_output_tokens": 8,
+    "thinking_control": "The /no_think task suffix prevents Qwen3 reasoning from consuming the 8-token legacy output budget."
+  }
+}

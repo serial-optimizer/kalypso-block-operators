@@ -86,6 +86,7 @@ async def execute_block_chain(
     query_id: str | None = None,
     right_rows_by_position: dict[int, tuple[BlockRow, ...]] | None = None,
     right_contexts_by_id: dict[str, object] | None = None,
+    right_load_seconds_by_position: dict[int, float] | None = None,
 ) -> BlockExecutionResult:
     """Run bounded unary and join stages and adapt the final rows."""
     stats = stats or BlockExecutionStats()
@@ -138,6 +139,7 @@ async def execute_block_chain(
                 "request_wall_seconds": 0.0,
                 "admission_wait_seconds": 0.0,
                 "queue_wait_seconds": 0.0,
+                "output_queue_wait_seconds": 0.0,
                 "fit_splits": 0,
                 "blocks_evaluated": 0,
                 "occupancy_rows": 0,
@@ -149,10 +151,18 @@ async def execute_block_chain(
                 "admitted_tiles": 0,
                 "candidate_pairs": 0,
                 "matched_pairs": 0,
+                "negative_pairs": 0,
                 "emitted_blocks": 0,
                 "empty_side_bypasses": 0,
                 "tile_dimensions": {},
                 "tile_queue_peak": 0,
+                "tile_queue_wait_seconds": 0.0,
+                "active_left_rows_received": 0,
+                "right_rows": 0,
+                "right_load_seconds": 0.0,
+                "length_failures": 0,
+                "first_match_seconds": None,
+                "fanout_histogram": {},
             },
         )
 
@@ -175,7 +185,11 @@ async def execute_block_chain(
             row = batch.envelope.rows[position]
             history_for(row.row_id, row)
         if stage_index + 1 < len(queues):
+            publish_started = monotonic()
             await enqueue(stage_index + 1, batch)
+            stats.operator_stats[
+                f"{plan.operators[stage_index].position}:{type(plan.operators[stage_index]).__name__}"
+            ]["output_queue_wait_seconds"] += monotonic() - publish_started
             stats.output_envelopes += 1
         else:
             active_rows = {
@@ -344,9 +358,18 @@ async def execute_block_chain(
         stage_stats = stage_stats_for(operator)
         right_rows = (right_rows_by_position or {}).get(operator.position, ())
         stage_stats["right_rows"] = len(right_rows)
+        stage_stats["right_load_seconds"] = (right_load_seconds_by_position or {}).get(
+            operator.position, 0.0
+        )
+        stats.right_rows_loaded += len(right_rows)
+        stats.right_load_seconds += stage_stats["right_load_seconds"]
         tile_queue = asyncio.Queue(maxsize=operator.config.block.tile_queue_capacity)
         tile_stop = object()
         input_stop_count = 0
+        tile_sequence = count()
+        tile_event_by_id = {}
+        tile_queued_at = {}
+        fanout_by_left_id = {}
 
         async def dispatch_inputs() -> None:
             nonlocal input_stop_count
@@ -359,13 +382,22 @@ async def execute_block_chain(
                     stats.input_envelopes += 1
                     stage_stats["input_envelopes"] += 1
                     stage_stats["input_rows"] += len(batch.active_positions)
+                    stage_stats["active_left_rows_received"] += len(batch.active_positions)
                     stats.stage_started.setdefault(str(operator.position), monotonic())
                     if stage_stats["first_start_seconds"] is None:
                         stage_stats["first_start_seconds"] = monotonic() - started_at
                     if not batch.active_positions or not right_rows:
                         stage_stats["empty_side_bypasses"] += 1
                         stats.empty_blocks_bypassed += 1
+                        for position in batch.active_positions:
+                            fanout_by_left_id.setdefault(
+                                batch.envelope.rows[position].row_id, 0
+                            )
                         continue
+                    for position in batch.active_positions:
+                        fanout_by_left_id.setdefault(
+                            batch.envelope.rows[position].row_id, 0
+                        )
 
                     max_left = operator.config.block.max_left_rows
                     max_right = operator.config.block.max_right_rows
@@ -374,19 +406,33 @@ async def execute_block_chain(
                     ) * ((len(right_rows) + max_right - 1) // max_right)
                     stage_stats["nominal_tiles"] += nominal
                     before_admitted = stage_stats["admitted_tiles"]
-                    tile_ids = count()
                     calls = iter_join_calls(
                         batch,
                         right_rows,
                         operator,
                         runtime,
-                        lambda: f"j{operator.position}-t{next(tile_ids)}",
+                        lambda: f"j{operator.position}-t{next(tile_sequence)}",
                     )
                     for call in calls:
                         stage_stats["admitted_tiles"] += 1
                         dimensions = f"{len(call.tile.left_rows)}x{len(call.tile.right_rows)}"
                         tile_dimensions = stage_stats["tile_dimensions"]
                         tile_dimensions[dimensions] = tile_dimensions.get(dimensions, 0) + 1
+                        tile_event = {
+                            "query_id": query_id,
+                            "operator_position": operator.position,
+                            "tile_id": call.tile.tile_id,
+                            "left_parent_block_id": call.tile.left_parent_block_id,
+                            "right_slice_id": call.tile.right_slice_id,
+                            "left_row_ids": [row.row_id for row in call.tile.left_rows],
+                            "right_row_ids": [row.row_id for row in call.tile.right_rows],
+                            "dimensions": dimensions,
+                            "candidate_pairs": len(call.tile.left_rows) * len(call.tile.right_rows),
+                            "status": "queued",
+                        }
+                        stats.join_tile_events.append(tile_event)
+                        tile_event_by_id[call.tile.tile_id] = tile_event
+                        tile_queued_at[call.tile.tile_id] = monotonic()
                         await tile_queue.put(call)
                         stage_stats["tile_queue_peak"] = max(
                             stage_stats["tile_queue_peak"], tile_queue.qsize()
@@ -409,10 +455,13 @@ async def execute_block_chain(
                 if call is tile_stop:
                     tile_queue.task_done()
                     return
+                tile_queue_wait = monotonic() - tile_queued_at.pop(call.tile.tile_id)
+                stage_stats["tile_queue_wait_seconds"] += tile_queue_wait
                 acquired = False
                 reserved = False
                 manager = runtime.memory_manager
                 try:
+                    tile_event_by_id[call.tile.tile_id]["status"] = "submitted"
                     if manager is not None:
                         admission_started = monotonic()
                         await manager.allocate(call.estimated_kv_bytes)
@@ -445,6 +494,30 @@ async def execute_block_chain(
                     candidate_count = len(tile.left_rows) * len(tile.right_rows)
                     stage_stats["candidate_pairs"] += candidate_count
                     stage_stats["matched_pairs"] += len(result.matches)
+                    stage_stats["negative_pairs"] += candidate_count - len(result.matches)
+                    matches_for_left = {}
+                    for match in result.matches:
+                        matches_for_left[match.left_row_id] = (
+                            matches_for_left.get(match.left_row_id, 0) + 1
+                        )
+                    for left_id, match_count in matches_for_left.items():
+                        fanout_by_left_id[left_id] = (
+                            fanout_by_left_id.get(left_id, 0) + match_count
+                        )
+                    tile_event = tile_event_by_id[tile.tile_id]
+                    tile_event.update(
+                        {
+                            "status": "completed",
+                            "matched_pairs": len(result.matches),
+                            "request_wall_seconds": request_wall,
+                            "finish_reason": result.finish_reason,
+                        }
+                    )
+                    if result.matches and stage_stats["first_match_seconds"] is None:
+                        first_match = monotonic() - started_at
+                        stage_stats["first_match_seconds"] = first_match
+                        if stats.first_join_match_seconds is None:
+                            stats.first_join_match_seconds = first_match
                     stage_stats["occupancy_rows"] += len(tile.left_rows)
                     dimensions = f"{len(tile.left_rows)}x{len(tile.right_rows)}"
                     occupancy_histogram = stage_stats["occupancy_histogram"]
@@ -466,8 +539,13 @@ async def execute_block_chain(
                     stage_stats["calls_failed"] += 1
                     if isinstance(exc, BlockOutputError):
                         stage_stats["output_validation_failures"] += 1
+                        if "finish_reason" in exc.reason and "length" in exc.reason:
+                            stage_stats["length_failures"] += 1
                     elif not isinstance(exc, asyncio.CancelledError):
                         stage_stats["engine_failures"] += 1
+                    tile_event_by_id[call.tile.tile_id].update(
+                        {"status": "failed", "error_type": type(exc).__name__}
+                    )
                     raise
                 finally:
                     try:
@@ -511,6 +589,10 @@ async def execute_block_chain(
         managed_tasks = [dispatch_task, *worker_tasks]
         try:
             await asyncio.gather(*managed_tasks)
+            fanout_histogram = stage_stats["fanout_histogram"]
+            for fanout in fanout_by_left_id.values():
+                key = str(fanout)
+                fanout_histogram[key] = fanout_histogram.get(key, 0) + 1
             if stage_index + 1 < len(queues):
                 for _ in range(plan.operators[stage_index + 1].config.block.concurrency):
                     await enqueue(stage_index + 1, stop)

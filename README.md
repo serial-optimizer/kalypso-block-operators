@@ -352,6 +352,46 @@ r0: The corrected sentence goes here.
 
 For detailed information on the experiment setup, please refer to the paper.
 
+### Contract NLI block join
+
+`client_contract_nli_block_join.py` runs the same Contract NLI workload with
+either tuple or block execution. Set `CONTRACT_NLI_WORKLOAD` to `join`,
+`filter_join_map`, or `filter_join_filter`; the latter is the overlap workload
+for the filter → join → filter pipeline. `CONTRACT_NLI_EXECUTION` accepts
+`block` or `tuple` and defaults to `block`. The client saves successful and
+failed request artifacts under
+`benchmark-results/contract-nli-block-join/` by default; override this with
+`CONTRACT_NLI_RESULTS_DIR`.
+
+For example, with the semantic API and both relation directories available on
+the server:
+
+```bash
+CONTRACT_NLI_WORKLOAD=filter_join_filter \
+CONTRACT_NLI_EXECUTION=block \
+CONTRACT_NLI_JOIN_MAX_LEFT_ROWS=2 \
+CONTRACT_NLI_JOIN_MAX_RIGHT_ROWS=4 \
+CONTRACT_NLI_JOIN_MAX_PAIRS=8 \
+CONTRACT_NLI_JOIN_MAX_OUTPUT_ROWS=4 \
+CONTRACT_NLI_JOIN_CONCURRENCY=2 \
+CONTRACT_NLI_JOIN_TILE_QUEUE_CAPACITY=2 \
+CONTRACT_NLI_CONTRACT_DIR=/workspace/contract-nli/contracts \
+CONTRACT_NLI_HYPOTHESIS_DIR=/workspace/contract-nli/hypotheses \
+python vllm/kalypso/benchmark/client_contract_nli_block_join.py \
+  --model-name meta-llama/Llama-3.2-1B-Instruct --port 8003
+```
+
+Use the same workload, input directories, model, server limits, and cache
+conditions for tuple/block comparisons. `CONTRACT_NLI_JOIN_*` controls join
+tiles, `CONTRACT_NLI_FILTER_*` controls block filters, and
+`CONTRACT_NLI_MAP_*` controls block maps. Relation paths are read by the server.
+Block join results include a stable pair `row_id`, explicit left/right lineage,
+the original left `idx`, and `right_input_context`; the canonical pair is also
+available in `input_context`. `block_stats.join_tile_events` records tile
+dimensions, candidate counts, matches, and completion state. These artifacts
+report structural/cardinality and timing data; semantic quality still requires
+labelled evaluation.
+
 Full benchmark datasets are available as zip files on
 [Google Drive](https://drive.google.com/drive/u/0/folders/1N2UvdBGyHPgq5FjdA_FDtCegItCdC8pd).
 

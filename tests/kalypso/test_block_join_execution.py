@@ -133,6 +133,7 @@ def test_join_stage_tiles_concurrently_and_returns_stably_ordered_pairs():
             new_block_id,
             right_rows_by_position={0: right_rows},
             right_contexts_by_id=right_context_map,
+            right_load_seconds_by_position={0: 0.125},
         )
     )
 
@@ -154,8 +155,16 @@ def test_join_stage_tiles_concurrently_and_returns_stably_ordered_pairs():
     assert all("LEFT ROW" in row.input.data[0]["content"] for row in result.contexts)
     assert result.stats.operator_stats["0:BlockJoin"]["candidate_pairs"] == 9
     assert result.stats.operator_stats["0:BlockJoin"]["matched_pairs"] == 9
+    assert result.stats.operator_stats["0:BlockJoin"]["negative_pairs"] == 0
+    assert result.stats.operator_stats["0:BlockJoin"]["fanout_histogram"] == {"3": 3}
     assert result.stats.operator_stats["0:BlockJoin"]["emitted_blocks"] == 5
     assert result.stats.operator_stats["0:BlockJoin"]["tile_queue_peak"] <= 1
+    assert result.stats.operator_stats["0:BlockJoin"]["right_load_seconds"] == 0.125
+    assert result.stats.right_rows_loaded == 3
+    assert result.stats.right_load_seconds == 0.125
+    assert len({event["tile_id"] for event in result.stats.join_tile_events}) == 4
+    assert all(event["status"] == "completed" for event in result.stats.join_tile_events)
+    assert sum(event["candidate_pairs"] for event in result.stats.join_tile_events) == 9
 
 
 def test_filter_join_map_filter_keeps_row_history_and_lineage_composed():

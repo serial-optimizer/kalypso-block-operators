@@ -1,6 +1,7 @@
 import random
 from itertools import count
 from pathlib import Path
+from time import monotonic
 
 from vllm.kalypso.sem_ops import OpBehavior, OpName, ops
 from vllm.kalypso.query import Query
@@ -586,6 +587,7 @@ class SemanticPlan:
 
         right_rows_by_position = {}
         right_contexts_by_id = {}
+        right_load_seconds_by_position = {}
         joins = [operator for operator in plan.operators if isinstance(operator, BlockJoin)]
         if joins:
             left_path = Path(query.data_path)
@@ -593,6 +595,7 @@ class SemanticPlan:
         for join in joins:
             right_path = Path(join.config.right_table)
             self._validate_block_relation_path(right_path, join.position)
+            right_load_started = monotonic()
             try:
                 right_contexts = list(
                     data._data_source(raw_request, str(right_path), self.executor)
@@ -609,6 +612,7 @@ class SemanticPlan:
                 ) from exc
             right_rows_by_position[join.position] = right_rows
             right_contexts_by_id.update(contexts_by_id)
+            right_load_seconds_by_position[join.position] = monotonic() - right_load_started
 
         try:
             contexts = list(
@@ -633,6 +637,7 @@ class SemanticPlan:
             query_id=getattr(query, "query_id", None),
             right_rows_by_position=right_rows_by_position,
             right_contexts_by_id=right_contexts_by_id,
+            right_load_seconds_by_position=right_load_seconds_by_position,
         )
 
     @staticmethod

@@ -31,6 +31,10 @@ class BlockExecutionStats:
     stage_started: dict[str, float] = field(default_factory=dict)
     stage_last_finish: dict[str, float] = field(default_factory=dict)
     operator_stats: dict[str, dict] = field(default_factory=dict)
+    right_rows_loaded: int = 0
+    right_load_seconds: float = 0.0
+    join_tile_events: list[dict] = field(default_factory=list)
+    first_join_match_seconds: float | None = None
     finish_reasons: dict[str, int] = field(default_factory=dict)
     peak_estimated_outstanding_reservation_bytes: int = 0
     first_final_row_seconds: float | None = None

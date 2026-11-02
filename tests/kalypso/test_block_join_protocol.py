@@ -85,3 +85,22 @@ def test_all_zero_vector_is_valid_and_length_finish_is_not():
         parse_join_response(
             "r0: 000", ("r0",), ("j1r0", "j1r1", "j1r2"), finish_reason="length"
         )
+
+
+def test_xgrammar_accepts_exact_one_by_n_and_k_by_j_vectors():
+    xgrammar = pytest.importorskip("xgrammar")
+    tokenizer_info = xgrammar.TokenizerInfo(
+        [bytes([token_id]) for token_id in range(128)], stop_token_ids=[0]
+    )
+    compiler = xgrammar.GrammarCompiler(tokenizer_info)
+    cases = [
+        (("r.0",), 3, "r.0: 101"),
+        (("r0", "r1"), 2, "r0: 10\nr1: 01\n"),
+    ]
+    for left_ids, right_count, response in cases:
+        matcher = xgrammar.GrammarMatcher(
+            compiler.compile_regex(join_output_regex(left_ids, right_count))
+        )
+        assert matcher.accept_string(response)
+        assert matcher.accept_token(0)
+        assert matcher.is_terminated()

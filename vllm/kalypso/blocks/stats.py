@@ -33,6 +33,8 @@ class BlockExecutionStats:
     operator_stats: dict[str, dict] = field(default_factory=dict)
     finish_reasons: dict[str, int] = field(default_factory=dict)
     peak_estimated_outstanding_reservation_bytes: int = 0
+    first_final_row_seconds: float | None = None
+    # Kept for clients that consumed this filter-era field name.
     first_final_survivor_seconds: float | None = None
 
     def to_dict(self) -> dict:

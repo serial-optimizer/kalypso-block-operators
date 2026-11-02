@@ -116,9 +116,15 @@ def _filter_verdict(output: dict) -> bool | None:
     return None
 
 
-def _summarize_full_benchmark(result: dict, labels: dict[int, bool], elapsed: float) -> dict:
+def _summarize_full_benchmark(
+    result: dict,
+    labels: dict[int, bool],
+    elapsed: float,
+    expected_map_stages: int,
+    input_rows: int,
+) -> dict:
     predictions = {}
-    mapped_rows = 0
+    map_counts = {}
     parsed_filter_rows = 0
     for row in result.get("results", []):
         row_id = int(row["idx"])
@@ -129,7 +135,7 @@ def _summarize_full_benchmark(result: dict, labels: dict[int, bool], elapsed: fl
                 if verdict is not None:
                     predictions[row_id] = verdict
                     parsed_filter_rows += 1
-        mapped_rows += sum(_is_map_output(output) for output in outputs) >= 2
+        map_counts[row_id] = sum(_is_map_output(output) for output in outputs)
 
     confusion = {"true_positive": 0, "false_positive": 0, "true_negative": 0, "false_negative": 0}
     for row_id, expected in labels.items():
@@ -145,9 +151,17 @@ def _summarize_full_benchmark(result: dict, labels: dict[int, bool], elapsed: fl
     return {
         "client_latency_sec": round(elapsed, 3),
         "server_latency_sec": result.get("latency_sec"),
-        "input_rows": len(labels),
+        "input_rows": input_rows,
         "output_rows": result.get("num_output_rows"),
-        "rows_with_both_maps": mapped_rows,
+        "expected_map_stages": expected_map_stages,
+        "rows_with_all_maps": sum(
+            count >= expected_map_stages for count in map_counts.values()
+        ),
+        "map_stage_completion_counts": {
+            str(stage): sum(count >= stage for count in map_counts.values())
+            for stage in range(1, expected_map_stages + 1)
+        },
+        "rows_with_both_maps": sum(count >= 2 for count in map_counts.values()),
         "parsed_filter_rows": parsed_filter_rows,
         "filter_accuracy": (
             (confusion["true_positive"] + confusion["true_negative"]) / len(labels)
@@ -273,6 +287,31 @@ def main(*, blocking: bool = False):
 
     medec_csv = os.environ.get("MEDEC_CSV", str(DEFAULT_MEDEC_CSV))
     block_execution = os.environ.get("MEDEC_BLOCK_EXECUTION", "0") == "1"
+    workload = os.environ.get("MEDEC_WORKLOAD", "filter_map_map")
+    workload_ops = {
+        "map": (("map", scenarios.MEDEC_ERROR_SENTENCE_ID_MAP),),
+        "map_map": (
+            ("map", scenarios.MEDEC_ERROR_SENTENCE_ID_MAP),
+            ("map", scenarios.MEDEC_CORRECTED_SENTENCE_MAP),
+        ),
+        "filter_map": (
+            ("filter", scenarios.MEDEC_ERROR_FILTER),
+            ("map", scenarios.MEDEC_ERROR_SENTENCE_ID_MAP),
+        ),
+        "map_filter": (
+            ("map", scenarios.MEDEC_ERROR_SENTENCE_ID_MAP),
+            ("filter", scenarios.MEDEC_ERROR_FILTER),
+        ),
+        "filter_map_map": (
+            ("filter", scenarios.MEDEC_ERROR_FILTER),
+            ("map", scenarios.MEDEC_ERROR_SENTENCE_ID_MAP),
+            ("map", scenarios.MEDEC_CORRECTED_SENTENCE_MAP),
+        ),
+    }
+    if workload not in workload_ops:
+        raise ValueError(
+            "MEDEC_WORKLOAD must be one of: " + ", ".join(workload_ops)
+        )
     block_limits = {
         "max_rows": int(os.environ.get("MEDEC_BLOCK_MAX_ROWS", "4")),
         "max_prompt_tokens": int(os.environ.get("MEDEC_BLOCK_MAX_PROMPT_TOKENS", "4096")),
@@ -281,20 +320,20 @@ def main(*, blocking: bool = False):
         "queue_capacity": int(os.environ.get("MEDEC_BLOCK_QUEUE_CAPACITY", "4")),
     }
 
-    query = (
-        SemanticQueryBuilder(
-            medec_csv,
-            model_name=model_name,
-            blocking=blocking,
-            block_execution=block_execution,
-            block_limits=block_limits,
-        )
-        .sem_filter(
-            scenarios.MEDEC_ERROR_FILTER,
-        )
-        .sem_map(scenarios.MEDEC_ERROR_SENTENCE_ID_MAP)
-        .sem_map(scenarios.MEDEC_CORRECTED_SENTENCE_MAP)
+    query = SemanticQueryBuilder(
+        medec_csv,
+        model_name=model_name,
+        blocking=blocking,
+        block_execution=block_execution,
+        block_limits=block_limits,
     )
+    expected_map_stages = 0
+    for kind, prompt in workload_ops[workload]:
+        if kind == "filter":
+            query.sem_filter(prompt)
+        else:
+            query.sem_map(prompt)
+            expected_map_stages += 1
 
     result, latency = query.execute(endpoint)
 
@@ -305,21 +344,30 @@ def main(*, blocking: bool = False):
     results_dir = os.environ.get("MEDEC_RESULTS_DIR")
     if results_dir:
         with open(medec_csv, newline="", encoding="utf-8") as source:
-            labels = {
+            records = list(csv.DictReader(source))
+        input_rows = len(records)
+        labels = (
+            {
                 index: record["Error Flag"].strip() == "1"
-                for index, record in enumerate(csv.DictReader(source))
+                for index, record in enumerate(records)
             }
+            if any(kind == "filter" for kind, _ in workload_ops[workload])
+            else {}
+        )
         artifact = {
-            "benchmark": "MEDEC filter_map_map",
+            "benchmark": f"MEDEC {workload}",
+            "workload": workload,
             "mode": "block" if block_execution else "tuple",
             "request": query.build(),
-            "summary": _summarize_full_benchmark(result, labels, latency),
+            "summary": _summarize_full_benchmark(
+                result, labels, latency, expected_map_stages, input_rows
+            ),
             "response": result,
         }
         directory = Path(results_dir)
         directory.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = directory / f"medec-filter-map-map-{artifact['mode']}-{stamp}.json"
+        path = directory / f"medec-{workload}-{artifact['mode']}-{stamp}.json"
         path.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
         print(f"Benchmark artifact: {path}")
 

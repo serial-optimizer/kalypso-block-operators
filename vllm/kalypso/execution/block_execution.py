@@ -8,7 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic
 
-from vllm.kalypso.blocks.errors import BlockConfigurationError
+from vllm.kalypso.blocks.errors import BlockConfigurationError, BlockOutputError
 from vllm.kalypso.blocks.packing import pack_source_rows, split_selection
 from vllm.kalypso.blocks.stats import BlockExecutionStats
 from vllm.kalypso.blocks.types import (
@@ -91,10 +91,47 @@ async def execute_block_chain(
     stop = object()
     outstanding_reservation_bytes = 0
 
+    def stage_stats_for(operator):
+        metric_key = f"{operator.position}:{type(operator).__name__}"
+        return stats.operator_stats.setdefault(
+            metric_key,
+            {
+                "operator_position": operator.position,
+                "operator": type(operator).__name__,
+                "input_envelopes": 0,
+                "input_rows": 0,
+                "output_envelopes": 0,
+                "output_rows": 0,
+                "calls_submitted": 0,
+                "calls_completed": 0,
+                "calls_failed": 0,
+                "output_validation_failures": 0,
+                "engine_failures": 0,
+                "prompt_tokens": 0,
+                "actual_prompt_tokens": 0,
+                "output_tokens": 0,
+                "reserved_output_tokens": 0,
+                "request_wall_seconds": 0.0,
+                "admission_wait_seconds": 0.0,
+                "queue_wait_seconds": 0.0,
+                "fit_splits": 0,
+                "blocks_evaluated": 0,
+                "occupancy_rows": 0,
+                "occupancy_histogram": {},
+                "finish_reasons": {},
+                "first_start_seconds": None,
+                "last_finish_seconds": None,
+            },
+        )
+
     async def enqueue(stage_index: int, item) -> None:
         before = monotonic()
         await queues[stage_index].put(item)
-        stats.queue_wait_seconds += monotonic() - before
+        waited = monotonic() - before
+        stats.queue_wait_seconds += waited
+        operator = plan.operators[stage_index]
+        stage_stats = stage_stats_for(operator)
+        stage_stats["queue_wait_seconds"] += waited
         if item is not stop:
             key = str(stage_index)
             stats.queue_peak[key] = max(
@@ -110,8 +147,10 @@ async def execute_block_chain(
                 batch.envelope.rows[position].row_id: batch.envelope.rows[position]
                 for position in batch.active_positions
             }
-            if active_rows and stats.first_final_survivor_seconds is None:
-                stats.first_final_survivor_seconds = monotonic() - started_at
+            if active_rows and stats.first_final_row_seconds is None:
+                elapsed = monotonic() - started_at
+                stats.first_final_row_seconds = elapsed
+                stats.first_final_survivor_seconds = elapsed
             duplicate_ids = final_rows.keys() & active_rows.keys()
             if duplicate_ids:
                 raise RuntimeError(
@@ -123,27 +162,7 @@ async def execute_block_chain(
     async def run_worker(stage_index: int) -> None:
         nonlocal outstanding_reservation_bytes
         operator = plan.operators[stage_index]
-        metric_key = f"{operator.position}:{type(operator).__name__}"
-        stage_stats = stats.operator_stats.setdefault(
-            metric_key,
-            {
-                "operator_position": operator.position,
-                "operator": type(operator).__name__,
-                "input_envelopes": 0,
-                "input_rows": 0,
-                "output_envelopes": 0,
-                "output_rows": 0,
-                "calls_submitted": 0,
-                "calls_completed": 0,
-                "calls_failed": 0,
-                "prompt_tokens": 0,
-                "actual_prompt_tokens": 0,
-                "output_tokens": 0,
-                "reserved_output_tokens": 0,
-                "request_wall_seconds": 0.0,
-                "fit_splits": 0,
-            },
-        )
+        stage_stats = stage_stats_for(operator)
         queue = queues[stage_index]
         while True:
             item = await queue.get()
@@ -164,8 +183,15 @@ async def execute_block_chain(
             try:
                 stats.input_envelopes += 1
                 stage_stats["input_envelopes"] += 1
-                stage_stats["input_rows"] += len(item.block.active_positions) if hasattr(item, "block") else len(item.active_positions)
+                active_row_count = (
+                    len(item.block.active_positions)
+                    if hasattr(item, "block")
+                    else len(item.active_positions)
+                )
+                stage_stats["input_rows"] += active_row_count
                 stats.stage_started.setdefault(str(operator.position), monotonic())
+                if stage_stats["first_start_seconds"] is None:
+                    stage_stats["first_start_seconds"] = monotonic() - started_at
                 if stage_index == 0:
                     calls = (item,)
                 else:
@@ -185,7 +211,9 @@ async def execute_block_chain(
                         if manager is not None:
                             admission_started = monotonic()
                             await manager.allocate(call.estimated_kv_bytes)
-                            stats.admission_wait_seconds += monotonic() - admission_started
+                            admission_wait = monotonic() - admission_started
+                            stats.admission_wait_seconds += admission_wait
+                            stage_stats["admission_wait_seconds"] += admission_wait
                             acquired = True
                         outstanding_reservation_bytes += call.estimated_kv_bytes
                         reserved = True
@@ -210,6 +238,14 @@ async def execute_block_chain(
                         stats.calls_completed += 1
                         stats.evaluated_blocks += 1
                         stage_stats["calls_completed"] += 1
+                        stage_stats["blocks_evaluated"] += 1
+                        occupancy = len(call.block.active_positions)
+                        stage_stats["occupancy_rows"] += occupancy
+                        occupancy_histogram = stage_stats["occupancy_histogram"]
+                        occupancy_key = str(occupancy)
+                        occupancy_histogram[occupancy_key] = (
+                            occupancy_histogram.get(occupancy_key, 0) + 1
+                        )
                         stage_stats["output_envelopes"] += 1
                         stage_stats["output_rows"] += len(result.block.active_positions)
                         usage = result.usage if isinstance(result.usage, dict) else {}
@@ -224,9 +260,15 @@ async def execute_block_chain(
                             stats.finish_reasons[reason] = (
                                 stats.finish_reasons.get(reason, 0) + 1
                             )
-                    except BaseException:
+                            stage_reasons = stage_stats["finish_reasons"]
+                            stage_reasons[reason] = stage_reasons.get(reason, 0) + 1
+                    except BaseException as exc:
                         stats.calls_failed += 1
                         stage_stats["calls_failed"] += 1
+                        if isinstance(exc, BlockOutputError):
+                            stage_stats["output_validation_failures"] += 1
+                        elif not isinstance(exc, asyncio.CancelledError):
+                            stage_stats["engine_failures"] += 1
                         raise
                     finally:
                         try:
@@ -255,6 +297,7 @@ async def execute_block_chain(
                     stats.fit_splits += 1
                     stage_stats["fit_splits"] += 1
                 stats.stage_last_finish[str(operator.position)] = monotonic()
+                stage_stats["last_finish_seconds"] = monotonic() - started_at
             finally:
                 queue.task_done()
 

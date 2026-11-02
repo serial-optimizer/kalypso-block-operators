@@ -263,6 +263,11 @@ while it remains rented. The client accepts `--endpoint`, `--data-path`,
 The original `client_medec_filter_map_map.py` workload can run either the
 existing tuple path or the block filter → sentence-ID map → correction map
 path. It reads the same three operation prompts and the same CSV in both modes.
+Set `MEDEC_WORKLOAD` to `map`, `map_map`, `filter_map`, `map_filter`, or
+`filter_map_map` to select an isolated map or chain; the default remains
+`filter_map_map`. Run the same workload and data file in tuple and block modes
+for a comparable request. Saved summaries report completion counts for each map
+stage, so partial mapping is visible separately from filter accuracy.
 Use the same vLLM server settings for both runs, including a 32K context and
 `--max-num-seqs 4`; the tuple `SemMap` length retry can request 8,192 output
 tokens, and this comparison reserves 16,384 output tokens per block. A 32K

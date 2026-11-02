@@ -384,6 +384,18 @@ def test_filter_map_map_keeps_map_results_row_local_and_returns_transformed_rows
     assert result.stats.operator_stats["0:BlockFilter"]["calls_completed"] == 1
     assert result.stats.operator_stats["1:BlockMap"]["output_rows"] == 2
     assert result.stats.operator_stats["2:BlockMap"]["calls_completed"] == 1
+    map_stage_stats = result.stats.operator_stats["1:BlockMap"]
+    assert map_stage_stats["blocks_evaluated"] == 1
+    assert map_stage_stats["occupancy_rows"] == 2
+    assert map_stage_stats["occupancy_histogram"] == {"2": 1}
+    assert map_stage_stats["finish_reasons"] == {"stop": 1}
+    assert map_stage_stats["first_start_seconds"] is not None
+    assert map_stage_stats["last_finish_seconds"] is not None
+    assert result.stats.first_final_row_seconds is not None
+    assert (
+        result.stats.first_final_survivor_seconds
+        == result.stats.first_final_row_seconds
+    )
     assert [context.input.data[-1]["content"] for context in result.contexts] == [
         "Correction for r0",
         "Correction for r1",

@@ -6,10 +6,16 @@ import asyncio
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import count
 from time import monotonic
 
 from vllm.kalypso.blocks.errors import BlockConfigurationError, BlockOutputError
 from vllm.kalypso.blocks.packing import pack_source_rows, split_selection
+from vllm.kalypso.blocks.join_rows import (
+    iter_join_calls,
+    iter_join_output_batches,
+    pack_join_left_rows,
+)
 from vllm.kalypso.blocks.stats import BlockExecutionStats
 from vllm.kalypso.blocks.types import (
     BlockBatch,
@@ -20,6 +26,7 @@ from vllm.kalypso.blocks.types import (
 from vllm.kalypso.controller.block_plan import BlockPlan
 from vllm.kalypso.blocks.protocol import BlockRuntime
 from vllm.kalypso.blocks.types import FilterBlockResult
+from vllm.kalypso.sem_ops.block_join import BlockJoin
 
 
 @dataclass(frozen=True)
@@ -77,8 +84,9 @@ async def execute_block_chain(
     new_block_id: Callable[[str | None], str],
     stats: BlockExecutionStats | None = None,
     query_id: str | None = None,
+    right_rows_by_position: dict[int, tuple[BlockRow, ...]] | None = None,
 ) -> BlockExecutionResult:
-    """Run a bounded concurrent filter pipeline and adapt final survivors."""
+    """Run bounded unary and join stages and adapt the final rows."""
     stats = stats or BlockExecutionStats()
     stats.query_id = query_id
     started_at = monotonic()
@@ -89,6 +97,13 @@ async def execute_block_chain(
     history: dict[str, dict[int, tuple[str, object, str]]] = {
         row.row_id: {} for row in rows
     }
+    def history_for(row_id: str, row: BlockRow | None = None):
+        if row_id not in history:
+            inherited = {}
+            if row is not None and row.lineage is not None:
+                inherited.update(history.get(row.lineage.left_row_id, {}))
+            history[row_id] = inherited
+        return history[row_id]
 
     queues = [
         asyncio.Queue(maxsize=operator.config.block.queue_capacity)
@@ -129,6 +144,14 @@ async def execute_block_chain(
                 "finish_reasons": {},
                 "first_start_seconds": None,
                 "last_finish_seconds": None,
+                "nominal_tiles": 0,
+                "admitted_tiles": 0,
+                "candidate_pairs": 0,
+                "matched_pairs": 0,
+                "emitted_blocks": 0,
+                "empty_side_bypasses": 0,
+                "tile_dimensions": {},
+                "tile_queue_peak": 0,
             },
         )
 
@@ -147,6 +170,9 @@ async def execute_block_chain(
             )
 
     async def publish(stage_index: int, batch: BlockBatch) -> None:
+        for position in batch.active_positions:
+            row = batch.envelope.rows[position]
+            history_for(row.row_id, row)
         if stage_index + 1 < len(queues):
             await enqueue(stage_index + 1, batch)
             stats.output_envelopes += 1
@@ -288,14 +314,14 @@ async def execute_block_chain(
                     split_count += 1
                     if isinstance(result, FilterBlockResult):
                         for decision in result.decisions:
-                            history[decision.row_id][operator.position] = (
+                            history_for(decision.row_id)[operator.position] = (
                                 "filter",
                                 decision.passed,
                                 result.block.envelope.block_id,
                             )
                     else:
                         for value in result.values:
-                            history[value.row_id][operator.position] = (
+                            history_for(value.row_id)[operator.position] = (
                                 "map",
                                 value.value,
                                 result.block.envelope.block_id,
@@ -309,8 +335,203 @@ async def execute_block_chain(
             finally:
                 queue.task_done()
 
+    async def run_join_stage(stage_index: int) -> None:
+        nonlocal outstanding_reservation_bytes
+        operator = plan.operators[stage_index]
+        if not isinstance(operator, BlockJoin):
+            raise TypeError("join dispatcher requires a BlockJoin stage")
+        stage_stats = stage_stats_for(operator)
+        right_rows = (right_rows_by_position or {}).get(operator.position, ())
+        stage_stats["right_rows"] = len(right_rows)
+        tile_queue = asyncio.Queue(maxsize=operator.config.block.tile_queue_capacity)
+        tile_stop = object()
+        input_stop_count = 0
+
+        async def dispatch_inputs() -> None:
+            nonlocal input_stop_count
+            while input_stop_count < operator.config.block.concurrency:
+                batch = await queues[stage_index].get()
+                try:
+                    if batch is stop:
+                        input_stop_count += 1
+                        continue
+                    stats.input_envelopes += 1
+                    stage_stats["input_envelopes"] += 1
+                    stage_stats["input_rows"] += len(batch.active_positions)
+                    stats.stage_started.setdefault(str(operator.position), monotonic())
+                    if stage_stats["first_start_seconds"] is None:
+                        stage_stats["first_start_seconds"] = monotonic() - started_at
+                    if not batch.active_positions or not right_rows:
+                        stage_stats["empty_side_bypasses"] += 1
+                        stats.empty_blocks_bypassed += 1
+                        continue
+
+                    max_left = operator.config.block.max_left_rows
+                    max_right = operator.config.block.max_right_rows
+                    nominal = (
+                        (len(batch.active_positions) + max_left - 1) // max_left
+                    ) * ((len(right_rows) + max_right - 1) // max_right)
+                    stage_stats["nominal_tiles"] += nominal
+                    before_admitted = stage_stats["admitted_tiles"]
+                    tile_ids = count()
+                    calls = iter_join_calls(
+                        batch,
+                        right_rows,
+                        operator,
+                        runtime,
+                        lambda: f"j{operator.position}-t{next(tile_ids)}",
+                    )
+                    for call in calls:
+                        stage_stats["admitted_tiles"] += 1
+                        dimensions = f"{len(call.tile.left_rows)}x{len(call.tile.right_rows)}"
+                        tile_dimensions = stage_stats["tile_dimensions"]
+                        tile_dimensions[dimensions] = tile_dimensions.get(dimensions, 0) + 1
+                        await tile_queue.put(call)
+                        stage_stats["tile_queue_peak"] = max(
+                            stage_stats["tile_queue_peak"], tile_queue.qsize()
+                        )
+                    admitted = stage_stats["admitted_tiles"] - before_admitted
+                    if admitted > nominal:
+                        split_count = admitted - nominal
+                        stage_stats["fit_splits"] += split_count
+                        stats.fit_splits += split_count
+                finally:
+                    queues[stage_index].task_done()
+
+            for _ in range(operator.config.block.concurrency):
+                await tile_queue.put(tile_stop)
+
+        async def run_tile_worker() -> None:
+            nonlocal outstanding_reservation_bytes
+            while True:
+                call = await tile_queue.get()
+                if call is tile_stop:
+                    tile_queue.task_done()
+                    return
+                acquired = False
+                reserved = False
+                manager = runtime.memory_manager
+                try:
+                    if manager is not None:
+                        admission_started = monotonic()
+                        await manager.allocate(call.estimated_kv_bytes)
+                        admission_wait = monotonic() - admission_started
+                        stats.admission_wait_seconds += admission_wait
+                        stage_stats["admission_wait_seconds"] += admission_wait
+                        acquired = True
+                    outstanding_reservation_bytes += call.estimated_kv_bytes
+                    reserved = True
+                    stats.peak_estimated_outstanding_reservation_bytes = max(
+                        stats.peak_estimated_outstanding_reservation_bytes,
+                        outstanding_reservation_bytes,
+                    )
+                    stats.calls_submitted += 1
+                    stage_stats["calls_submitted"] += 1
+                    stats.prompt_tokens += len(call.prompt_token_ids)
+                    stage_stats["prompt_tokens"] += len(call.prompt_token_ids)
+                    stats.reserved_output_tokens += call.max_output_tokens
+                    stage_stats["reserved_output_tokens"] += call.max_output_tokens
+                    request_started = monotonic()
+                    result = await operator.evaluate(call, runtime)
+                    request_wall = monotonic() - request_started
+                    stats.request_wall_seconds += request_wall
+                    stage_stats["request_wall_seconds"] += request_wall
+                    stats.calls_completed += 1
+                    stats.evaluated_blocks += 1
+                    stage_stats["calls_completed"] += 1
+                    stage_stats["blocks_evaluated"] += 1
+                    tile = result.tile
+                    candidate_count = len(tile.left_rows) * len(tile.right_rows)
+                    stage_stats["candidate_pairs"] += candidate_count
+                    stage_stats["matched_pairs"] += len(result.matches)
+                    stage_stats["occupancy_rows"] += len(tile.left_rows)
+                    dimensions = f"{len(tile.left_rows)}x{len(tile.right_rows)}"
+                    occupancy_histogram = stage_stats["occupancy_histogram"]
+                    occupancy_histogram[dimensions] = occupancy_histogram.get(dimensions, 0) + 1
+                    usage = result.usage if isinstance(result.usage, dict) else {}
+                    if type(usage.get("prompt_tokens")) is int:
+                        stats.actual_prompt_tokens += usage["prompt_tokens"]
+                        stage_stats["actual_prompt_tokens"] += usage["prompt_tokens"]
+                    if type(usage.get("completion_tokens")) is int:
+                        stats.actual_output_tokens += usage["completion_tokens"]
+                        stage_stats["output_tokens"] += usage["completion_tokens"]
+                    if result.finish_reason is not None:
+                        reason = result.finish_reason
+                        stats.finish_reasons[reason] = stats.finish_reasons.get(reason, 0) + 1
+                        reasons = stage_stats["finish_reasons"]
+                        reasons[reason] = reasons.get(reason, 0) + 1
+                except BaseException as exc:
+                    stats.calls_failed += 1
+                    stage_stats["calls_failed"] += 1
+                    if isinstance(exc, BlockOutputError):
+                        stage_stats["output_validation_failures"] += 1
+                    elif not isinstance(exc, asyncio.CancelledError):
+                        stage_stats["engine_failures"] += 1
+                    raise
+                finally:
+                    try:
+                        if acquired:
+                            await manager.release(call.estimated_kv_bytes)
+                    finally:
+                        if reserved:
+                            outstanding_reservation_bytes -= call.estimated_kv_bytes
+                    tile_queue.task_done()
+
+                for batch in iter_join_output_batches(
+                    result,
+                    max_output_rows=operator.config.block.max_output_rows,
+                    new_block_id=new_block_id,
+                ):
+                    for position in batch.active_positions:
+                        row = batch.envelope.rows[position]
+                        history_for(row.row_id, row)[operator.position] = (
+                            "join",
+                            {
+                                "left_row_id": row.lineage.left_row_id,
+                                "right_row_id": row.lineage.right_row_id,
+                                "tile_id": result.tile.tile_id,
+                            },
+                            batch.envelope.block_id,
+                        )
+                    stage_stats["emitted_blocks"] += 1
+                    stage_stats["output_envelopes"] += 1
+                    stage_stats["output_rows"] += len(batch.active_positions)
+                    await publish(stage_index, batch)
+                stats.stage_last_finish[str(operator.position)] = monotonic()
+                stage_stats["last_finish_seconds"] = monotonic() - started_at
+
+        dispatch_task = asyncio.create_task(dispatch_inputs())
+        worker_tasks = [
+            asyncio.create_task(run_tile_worker())
+            for _ in range(operator.config.block.concurrency)
+        ]
+        managed_tasks = [dispatch_task, *worker_tasks]
+        try:
+            await asyncio.gather(*managed_tasks)
+            if stage_index + 1 < len(queues):
+                for _ in range(plan.operators[stage_index + 1].config.block.concurrency):
+                    await enqueue(stage_index + 1, stop)
+        except BaseException:
+            for task in managed_tasks:
+                task.cancel()
+            await asyncio.gather(*managed_tasks, return_exceptions=True)
+            raise
+
     async def produce_source() -> None:
         first = plan.operators[0]
+        if isinstance(first, BlockJoin):
+            source_batches = iter(pack_join_left_rows(rows, first, new_block_id))
+            pending = next(source_batches, None)
+            while pending is not None:
+                next_batch = next(source_batches, None)
+                await enqueue(0, pending)
+                if next_batch is None and len(pending.active_positions) < first.config.block.max_left_rows:
+                    stats.final_tails += 1
+                pending = next_batch
+            for _ in range(first.config.block.concurrency):
+                await enqueue(0, stop)
+            return
+
         source_calls = iter(pack_source_rows(rows, first, runtime, new_block_id))
         pending_call = next(source_calls, None)
         while pending_call is not None:
@@ -322,11 +543,15 @@ async def execute_block_chain(
         for _ in range(first.config.block.concurrency):
             await enqueue(0, stop)
 
-    tasks = [
-        asyncio.create_task(run_worker(stage_index))
-        for stage_index, operator in enumerate(plan.operators)
-        for _ in range(operator.config.block.concurrency)
-    ]
+    tasks = []
+    for stage_index, operator in enumerate(plan.operators):
+        if isinstance(operator, BlockJoin):
+            tasks.append(asyncio.create_task(run_join_stage(stage_index)))
+        else:
+            tasks.extend(
+                asyncio.create_task(run_worker(stage_index))
+                for _ in range(operator.config.block.concurrency)
+            )
     producer = asyncio.create_task(produce_source())
     tasks.append(producer)
     try:
@@ -337,19 +562,26 @@ async def execute_block_chain(
         await asyncio.gather(*tasks, return_exceptions=True)
         raise
 
-    ordered_ids = sorted(final_rows, key=lambda row_id: int(row_id[1:]))
+    ordered_ids = sorted(
+        final_rows,
+        key=lambda row_id: final_rows[row_id].order_key
+        or (int(row_id[1:]),),
+    )
     output_contexts = []
     for row_id in ordered_ids:
-        context = copy.copy(context_by_id[row_id])
-        context.input = copy.deepcopy(context_by_id[row_id].input)
-        context.output = copy.deepcopy(context_by_id[row_id].output)
-        context.state = copy.copy(context_by_id[row_id].state)
-        if any(kind == "map" for kind, _, _ in history[row_id].values()):
+        row = final_rows[row_id]
+        source_id = row.lineage.left_row_id if row.lineage is not None else row_id
+        context = copy.copy(context_by_id[source_id])
+        context.input = copy.deepcopy(context_by_id[source_id].input)
+        context.output = copy.deepcopy(context_by_id[source_id].output)
+        context.state = copy.copy(context_by_id[source_id].state)
+        row_history = history_for(row_id, row)
+        if any(kind in {"map", "join"} for kind, _, _ in row_history.values()):
             context.input.data = [
                 {"role": message.role, "type": "text", "content": message.content}
-                for message in final_rows[row_id].messages
+                for message in row.messages
             ]
-        for position, (kind, value, block_id) in sorted(history[row_id].items()):
+        for position, (kind, value, block_id) in sorted(row_history.items()):
             if kind == "filter":
                 entry = {
                     "SemFilter": {
@@ -358,10 +590,18 @@ async def execute_block_chain(
                         "block_id": block_id,
                     }
                 }
-            else:
+            elif kind == "map":
                 entry = {
                     "SemMap": {
                         "value": value,
+                        "operator_position": position,
+                        "block_id": block_id,
+                    }
+                }
+            else:
+                entry = {
+                    "SemJoin": {
+                        **value,
                         "operator_position": position,
                         "block_id": block_id,
                     }

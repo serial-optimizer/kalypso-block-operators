@@ -8,11 +8,12 @@ from vllm.kalypso.blocks.config import BlockFilterConfig, BlockMapConfig
 from vllm.kalypso.blocks.errors import BlockConfigurationError
 from vllm.kalypso.sem_ops.block_filter import BlockFilter
 from vllm.kalypso.sem_ops.block_map import BlockMap
+from vllm.kalypso.sem_ops.block_join import BlockJoin
 
 
 @dataclass(frozen=True)
 class BlockPlan:
-    operators: tuple[BlockFilter | BlockMap, ...]
+    operators: tuple[BlockFilter | BlockMap | BlockJoin, ...]
 
 
 def compile_block_plan(

@@ -63,6 +63,21 @@ def _row_slice(values: Sequence[BlockRow], start: int, stop: int) -> tuple[Block
     return tuple(values[start:stop])
 
 
+def pack_join_left_rows(
+    rows: Sequence[BlockRow],
+    operator: BlockJoin,
+    new_block_id: Callable[[str | None], str],
+) -> Iterator[BlockBatch]:
+    """Form source envelopes using the join's left-side row cap only."""
+    width = operator.config.block.max_left_rows
+    for start in range(0, len(rows), width):
+        chunk = tuple(rows[start : start + width])
+        yield BlockBatch(
+            BlockEnvelope(new_block_id(None), None, chunk),
+            tuple(range(len(chunk))),
+        )
+
+
 def iter_join_calls(
     batch: BlockBatch,
     right_rows: Sequence[BlockRow],

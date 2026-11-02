@@ -86,6 +86,11 @@ class BlockJoin:
         settings = self.config.block
         left_ids = tuple(row.row_id for row in tile.left_rows)
         right_ids = tuple(row.row_id for row in tile.right_rows)
+        if any(
+            not row_id or "\n" in row_id or "\r" in row_id
+            for row_id in (*left_ids, *right_ids)
+        ):
+            raise ValueError("join row IDs must be nonempty and single-line")
         if len(set(left_ids)) != len(left_ids) or len(set(right_ids)) != len(right_ids):
             raise ValueError("join tile row IDs must be unique on each side")
         if set(left_ids) & set(right_ids):

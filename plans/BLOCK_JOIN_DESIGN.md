@@ -1,9 +1,9 @@
 # Block semantic join: low-level implementation design
 
-Status: approved; implementation in progress (2026-11-02).
+Status: code implementation complete; model-serving evaluation pending (2026-11-02).
 
-Implementation progress: increments 1–7 are implemented; serving verification
-and recorded evaluation remain.
+Implementation progress: increments 1–7 are implemented. Increment 8's focused
+regression and XGrammar checks passed; an actual vLLM model smoke remains.
 
 Parent: [block operators high-level plan](BLOCK_OPERATORS_PLAN.md). Foundations: [block filter design](BLOCK_FILTER_DESIGN.md) and [block map design](BLOCK_MAP_DESIGN.md), including their current implementation decisions.
 
@@ -307,3 +307,16 @@ The main proposed choices are a materialized right side, one join per linear pla
 Open empirical questions include multi-left semantic accuracy, useful tile/output limits, constrained-decoding overhead, dense-vector cost for sparse results, and whether preserving envelopes causes excessive underoccupancy. The implementation should expose these effects rather than introduce hidden retries or an optimizer.
 
 Follow-up designs cover sparse match protocols, indexed candidate domains, multiple/nested joins, two streaming input branches, outer/semi/anti semantics, fair cursor scheduling, result streaming, true byte-based intermediate limits, pin ownership, query-scoped admission, and measured repacking policies. None is implied by the unary block interface or this first join milestone.
+
+## 16. Implementation validation record
+
+- The complete `tests/kalypso` suite passes: 106 tests.
+- The join regex compiled with the installed XGrammar package and accepted valid
+  1×N and K×J decision vectors, including escaped row IDs and a terminal LF.
+- Fake-executor pipeline tests cover filter → join → map → filter composition,
+  three-stage overlap, exact candidate coverage, duplicate-preserving fanout,
+  zero matches, empty right input, cancellation, and reservation cleanup.
+- This host reports `torch.cuda.is_available() == False` and has no `nvidia-smi`.
+  No model-serving/GPU smoke or performance evaluation was run. Remote GPU rental
+  needs separate task-specific authorization; the implementation is ready for
+  that evaluation.

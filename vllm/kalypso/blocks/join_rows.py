@@ -130,8 +130,10 @@ def iter_join_calls(
                         stack.append((left_tile, right_tile[middle:]))
                         stack.append((left_tile, right_tile[:middle]))
                         continue
-                    exc.row_id = f"{left_tile[0].row_id}, {right_tile[0].row_id}"
-                    raise
+                    raise BlockSizingError(
+                        exc.reason,
+                        row_id=f"{left_tile[0].row_id}, {right_tile[0].row_id}",
+                    ) from exc
 
 
 def _canonical_pair_message(left: BlockRow, right: BlockRow) -> str:

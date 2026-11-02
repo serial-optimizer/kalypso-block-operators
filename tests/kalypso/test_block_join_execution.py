@@ -3,8 +3,11 @@ import json
 import re
 from types import SimpleNamespace
 
+import pytest
+
 from vllm.kalypso.blocks.config import BlockJoinConfig
 from vllm.kalypso.blocks.config import BlockFilterConfig, BlockMapConfig
+from vllm.kalypso.blocks.errors import BlockOutputError
 from vllm.kalypso.blocks.join_rows import snapshot_right_contexts
 from vllm.kalypso.blocks.protocol import BlockRuntime
 from vllm.kalypso.controller.block_plan import BlockPlan
@@ -366,3 +369,143 @@ def test_three_stage_pipeline_overlaps_using_event_controlled_requests():
     assert len(result.contexts) == 3
     assert executor.first_r0_finished.is_set()
     assert executor.slow_join_finished.is_set()
+
+
+def test_zero_match_and_empty_right_relation_drain_without_output_rows():
+    class ZeroMatchExecutor(AllMatchExecutor):
+        async def complete_tokens(self, **kwargs):
+            self.calls.append(kwargs)
+            ids = [line.split(":", 1)[0] for line in kwargs["output_regex"].split(r"\n")]
+            if ids[-1] == "?":
+                ids.pop()
+            width = int(re.search(r"\[01\]\{(\d+)\}", kwargs["output_regex"]).group(1))
+            return SimpleNamespace(
+                text="\n".join(f"{row_id}: {'0' * width}" for row_id in ids),
+                request_id="zero-match",
+                finish_reason="stop",
+                usage={},
+            )
+
+    config = BlockJoinConfig.model_validate(
+        {
+            "instruction": "join",
+            "right_table": "right.csv",
+            "execution": "block",
+            "block": {"max_left_rows": 1, "max_right_rows": 2, "concurrency": 2},
+        }
+    )
+    join = BlockJoin(config, 0)
+    contexts = [context("left 0", 0), context("left 1", 1)]
+    right_rows, _ = snapshot_right_contexts([context("right 0", 0)], 0)
+    executor = ZeroMatchExecutor()
+
+    def run(right_rows):
+        return asyncio.run(
+            execute_block_chain(
+                BlockPlan((join,)),
+                contexts,
+                BlockRuntime(
+                    executor,
+                    object(),
+                    tokenizer=RecordingTokenizer(),
+                    max_model_len=4096,
+                    bytes_per_token=4,
+                ),
+                lambda parent: f"empty-{parent}",
+                right_rows_by_position={0: right_rows},
+            )
+        )
+
+    zero_result = run(right_rows)
+    assert zero_result.contexts == []
+    assert len(executor.calls) == 2
+    assert zero_result.stats.operator_stats["0:BlockJoin"]["candidate_pairs"] == 2
+    assert zero_result.stats.operator_stats["0:BlockJoin"]["matched_pairs"] == 0
+    assert zero_result.stats.operator_stats["0:BlockJoin"]["fanout_histogram"] == {"0": 2}
+
+    executor.calls.clear()
+    empty_result = run(())
+    assert empty_result.contexts == []
+    assert executor.calls == []
+    assert empty_result.stats.operator_stats["0:BlockJoin"]["empty_side_bypasses"] == 2
+
+
+def test_join_failure_cancels_sibling_tile_and_releases_each_reservation():
+    class TrackingManager:
+        def __init__(self):
+            self.active = 0
+            self.allocations = 0
+            self.releases = 0
+
+        async def allocate(self, amount):
+            self.active += amount
+            self.allocations += 1
+
+        async def release(self, amount):
+            self.active -= amount
+            self.releases += 1
+
+    class FailingSiblingExecutor:
+        def __init__(self):
+            self.started = 0
+            self.both_started = asyncio.Event()
+            self.cancelled_sibling = asyncio.Event()
+
+        async def complete_tokens(self, **kwargs):
+            left_id = kwargs["output_regex"].split(":", 1)[0]
+            self.started += 1
+            if self.started == 2:
+                self.both_started.set()
+            await self.both_started.wait()
+            if left_id == "r0":
+                return SimpleNamespace(
+                    text="malformed",
+                    request_id="bad",
+                    finish_reason="stop",
+                    usage={},
+                )
+            try:
+                await asyncio.Event().wait()
+            except asyncio.CancelledError:
+                self.cancelled_sibling.set()
+                raise
+
+    join = BlockJoin(
+        BlockJoinConfig.model_validate(
+            {
+                "instruction": "join",
+                "right_table": "right.csv",
+                "execution": "block",
+                "block": {
+                    "max_left_rows": 1,
+                    "max_right_rows": 1,
+                    "concurrency": 2,
+                    "tile_queue_capacity": 2,
+                },
+            }
+        ),
+        0,
+    )
+    right_rows, _ = snapshot_right_contexts([context("right", 1)], 0)
+    manager = TrackingManager()
+    executor = FailingSiblingExecutor()
+    with pytest.raises(BlockOutputError, match="Invalid block output"):
+        asyncio.run(
+            execute_block_chain(
+                BlockPlan((join,)),
+                [context("left 0", 0), context("left 1", 1)],
+                BlockRuntime(
+                    executor,
+                    object(),
+                    tokenizer=RecordingTokenizer(),
+                    max_model_len=4096,
+                    bytes_per_token=4,
+                    memory_manager=manager,
+                ),
+                lambda parent: f"failure-{parent}",
+                right_rows_by_position={0: right_rows},
+            )
+        )
+    assert executor.cancelled_sibling.is_set()
+    assert manager.allocations == manager.releases == 2
+    assert manager.active == 0

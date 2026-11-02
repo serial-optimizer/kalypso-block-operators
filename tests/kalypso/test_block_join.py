@@ -6,7 +6,7 @@ import pytest
 from vllm.kalypso.blocks.config import BlockJoinConfig
 from vllm.kalypso.blocks.errors import BlockOutputError, BlockSizingError
 from vllm.kalypso.blocks.protocol import BlockRuntime
-from vllm.kalypso.blocks.types import BlockRow, JoinTile, RowMessage
+from vllm.kalypso.blocks.types import BlockBatch, BlockEnvelope, BlockRow, JoinTile, RowMessage
 from vllm.kalypso.blocks.join_rows import (
     iter_join_calls,
     iter_join_output_batches,
@@ -185,8 +185,6 @@ def test_lazy_fit_tiling_covers_a_ragged_candidate_domain_once():
     right = tuple(
         BlockRow(f"j1r{i}", (RowMessage("user", f"R{i}"),)) for i in range(5)
     )
-    from vllm.kalypso.blocks.types import BlockBatch, BlockEnvelope
-
     batch = BlockBatch(BlockEnvelope("b-left", None, left), (0, 1, 2))
     ids = iter(f"tile-{i}" for i in range(100))
     calls = list(iter_join_calls(batch, right, join, runtime, lambda: next(ids)))
@@ -207,6 +205,37 @@ def test_lazy_fit_tiling_covers_a_ragged_candidate_domain_once():
         len(call.tile.left_rows) * len(call.tile.right_rows) <= 4
         for call in calls
     )
+
+
+def test_unfittable_singleton_reports_both_candidate_ids():
+    class OversizedTokenizer:
+        def apply_chat_template(self, messages, **kwargs):
+            return list(range(10))
+
+    config = BlockJoinConfig.model_validate(
+        {
+            "instruction": "join",
+            "right_table": "right.csv",
+            "execution": "block",
+            "block": {"max_prompt_tokens": 1},
+        }
+    )
+    join = BlockJoin(config, 1)
+    runtime = BlockRuntime(
+        FakeExecutor(""),
+        object(),
+        tokenizer=OversizedTokenizer(),
+        max_model_len=8192,
+        bytes_per_token=8,
+    )
+    tile = make_tile()
+    batch = BlockBatch(
+        BlockEnvelope("b0", None, tile.left_rows),
+        (0,),
+    )
+    with pytest.raises(BlockSizingError) as error:
+        list(iter_join_calls(batch, tile.right_rows, join, runtime, lambda: "tile"))
+    assert "r0, j1r0" in str(error.value)
 
 
 def test_join_output_chunks_preserve_pair_identity_and_canonical_sides():

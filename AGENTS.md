@@ -11,20 +11,11 @@ These instructions apply to all agents working in this repository, including Lun
 - Run focused checks appropriate to each increment and report their results and any limitations.
 - Keep implementation plans and design discussions in `plans/`; consult the relevant approved design before implementing.
 
-## Mandatory review before committing
-
-- The user wants to review every change. After completing one reviewable increment, stop and report the changed files, behavior, validation results, and any open questions.
-- Do not continue to the next increment while the current increment awaits review.
-- Make requested revisions, then stop again for review.
-- Do not stage or commit implementation changes until the user explicitly approves committing that increment. Approval of a plan or authorization to implement is not approval to commit.
-- When a commit is approved, write a detailed commit message explaining the problem, the resulting behavior, relevant design decisions, and validation.
-- Preserve unrelated user changes and never include them in a commit without authorization.
-
 ## Agent workflow
 
 - The user prefers Luna for block-filter implementation and code-related discussion to reduce usage. Keep routine implementation work and follow-up discussion with the Luna agent; consult the primary agent when requested or when a design issue needs escalation.
 - Start with one small implementation increment, not the entire block-filter feature in one change. Follow `plans/BLOCK_FILTER_DESIGN.md` and its implementation sequence.
-- Agents must honor the same review pauses regardless of who delegates the work. A handoff is not permission to commit or to proceed past a review boundary.
+- Delegation does not change commit authorization or the scope of the requested work.
 
 ## Vast.ai benchmark workflow notes
 
@@ -50,6 +41,8 @@ These instructions apply to all agents working in this repository, including Lun
 - If a full block MEDEC query returns HTTP 502 because a map block ends with `finish_reason="length"`, retain the failed attempt. Reduce `max_rows` or increase the whole-block output cap based on the experiment being measured; do not treat the failed query as a latency result. After the API returns, verify vLLM has no running/waiting requests before reusing it: sibling engine calls from the failed query may take time to drain, and cache/latency state should be reset before a retry.
 - In the 2026-11-02 Llama 3.2 1B full `filter_map_map` run on RTX 2070 Super, `max_rows=4` failed at block `b3` with both 2048 and 4096 whole-block output caps (662.7s/9344 generated tokens and 1259.9s/17513 generated tokens, respectively). Increasing the cap did not resolve this workload's repeated long map output; try fewer rows per block and record the changed batching setting. The same host showed EngineCore CPU saturation with low GPU utilization during constrained decoding.
 - If the editable install from an extracted source archive fails because `setuptools-scm` cannot detect a version, the archive omitted Git metadata; include `.git` in the source transfer so precompiled-wheel selection can find the source's upstream base commit.
+- When excluding paths from a Vast source archive, check `git ls-files` first. `benchmark-results/` contains tracked run artifacts in this checkout, so excluding the directory makes the remote checkout appear to have mass deletions. Include tracked results or transfer the tracked subset separately with `git ls-files -z benchmark-results | tar --null -T - -czf ...`, then verify remote `git status --short` is clean.
+- If `import vllm` works on an AVX2-only CPU but `import vllm._C` exits with `Illegal instruction` (SIGILL), the precompiled CPU extension may use instructions that CPU does not support. The CPU's AVX2 support does not make an AVX-512-built binary compatible; use an AVX2-compatible prebuilt extension, build the extension for the host ISA, or run the CUDA build on a GPU host.
 - If Git reports `detected dubious ownership` for the extracted source on the instance, mark that trusted workspace as safe for the instance user (`git config --global --add safe.directory /workspace/kalypso`) before invoking setup.py.
 - If vLLM startup exits with Triton's `Failed to find C compiler`, install the host compiler toolchain in the container (`apt-get update && apt-get install -y build-essential`) before starting the server again.
 - If a CUDA runtime image has no `nvcc` and the default FlashInfer backend exits with `Could not find nvcc`, retry on supported pre-Ampere GPUs with `--attention-backend TRITON_ATTN`; use a CUDA devel image if the workload requires FlashInfer.

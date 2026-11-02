@@ -1,0 +1,495 @@
+{
+  "benchmark": "MEDEC filter_map_map",
+  "mode": "block",
+  "request": {
+    "data_path": "/workspace/kalypso/benchmark-results/gpu-10row-nonblocked/input/MEDEC-10.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      }
+    ],
+    "blocking": false,
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+  },
+  "summary": {
+    "client_latency_sec": 53.887,
+    "server_latency_sec": 53.878,
+    "input_rows": 10,
+    "output_rows": 3,
+    "rows_with_both_maps": 3,
+    "parsed_filter_rows": 3,
+    "filter_accuracy": 0.4,
+    "filter_confusion_matrix": {
+      "true_positive": 2,
+      "false_positive": 1,
+      "true_negative": 2,
+      "false_negative": 5
+    },
+    "throughput_rows_per_sec": 0.18557211804420792,
+    "block_stats": {
+      "query_id": "query-410ea81596f048d28cb541fedc20e48f",
+      "input_rows": 10,
+      "output_rows": 3,
+      "input_envelopes": 9,
+      "output_envelopes": 9,
+      "evaluated_blocks": 7,
+      "empty_blocks_bypassed": 2,
+      "fit_splits": 0,
+      "singleton_blocks": 2,
+      "final_tails": 1,
+      "calls_submitted": 7,
+      "calls_completed": 7,
+      "calls_failed": 0,
+      "prompt_tokens": 9189,
+      "reserved_output_tokens": 114688,
+      "actual_prompt_tokens": 9189,
+      "actual_output_tokens": 624,
+      "request_wall_seconds": 85.08206375781447,
+      "admission_wait_seconds": 4.99519519507885e-05,
+      "queue_wait_seconds": 0.008347228169441223,
+      "queue_peak": {
+        "0": 3,
+        "1": 2,
+        "2": 1
+      },
+      "stage_started": {
+        "0": 3181261.463748258,
+        "1": 3181264.967962504,
+        "2": 3181264.967986191
+      },
+      "stage_last_finish": {
+        "0": 3181265.064626048,
+        "1": 3181295.879606968,
+        "2": 3181315.277161297
+      },
+      "operator_stats": {
+        "0:BlockFilter": {
+          "operator_position": 0,
+          "operator": "BlockFilter",
+          "input_envelopes": 3,
+          "input_rows": 10,
+          "output_envelopes": 3,
+          "output_rows": 3,
+          "calls_submitted": 3,
+          "calls_completed": 3,
+          "calls_failed": 0,
+          "prompt_tokens": 5350,
+          "actual_prompt_tokens": 5350,
+          "output_tokens": 50,
+          "reserved_output_tokens": 49152,
+          "request_wall_seconds": 10.704193664714694,
+          "fit_splits": 0
+        },
+        "1:BlockMap": {
+          "operator_position": 1,
+          "operator": "BlockMap",
+          "input_envelopes": 3,
+          "input_rows": 3,
+          "output_envelopes": 2,
+          "output_rows": 3,
+          "calls_submitted": 2,
+          "calls_completed": 2,
+          "calls_failed": 0,
+          "prompt_tokens": 1743,
+          "actual_prompt_tokens": 1743,
+          "output_tokens": 287,
+          "reserved_output_tokens": 32768,
+          "request_wall_seconds": 42.84095645695925,
+          "fit_splits": 0
+        },
+        "2:BlockMap": {
+          "operator_position": 2,
+          "operator": "BlockMap",
+          "input_envelopes": 3,
+          "input_rows": 3,
+          "output_envelopes": 2,
+          "output_rows": 3,
+          "calls_submitted": 2,
+          "calls_completed": 2,
+          "calls_failed": 0,
+          "prompt_tokens": 2096,
+          "actual_prompt_tokens": 2096,
+          "output_tokens": 287,
+          "reserved_output_tokens": 32768,
+          "request_wall_seconds": 31.536913636140525,
+          "fit_splits": 0
+        }
+      },
+      "finish_reasons": {
+        "stop": 7
+      },
+      "peak_estimated_outstanding_reservation_bytes": 1785921536,
+      "first_final_survivor_seconds": 27.8095414750278
+    },
+    "response_keys": [
+      "block_stats",
+      "blocking",
+      "data_path",
+      "latency_sec",
+      "model_name",
+      "num_output_rows",
+      "ops",
+      "request_id",
+      "results"
+    ]
+  },
+  "response": {
+    "request_id": "f2a7db7ccdde4aa5bfc380e19c0a2c29",
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct",
+    "data_path": "/workspace/kalypso/benchmark-results/gpu-10row-nonblocked/input/MEDEC-10.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 16384,
+            "concurrency": 4,
+            "queue_capacity": 4
+          }
+        }
+      }
+    ],
+    "blocking": false,
+    "num_output_rows": 3,
+    "latency_sec": 53.878,
+    "results": [
+      {
+        "idx": 1,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-2\n\nClinical note:\nA 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days. She states she has noticed her daughter scratching her buttocks and anus for the past week; however, now she is scratching her groin quite profusely as well. The mother notices that symptoms seem to be worse at night. The girl is otherwise healthy, is up to date on her vaccinations, and feels well. She was recently treated with amoxicillin for a middle ear infection. The child also had a recent bought of diarrhea that was profuse and watery that seems to be improving. Her temperature is 98.5 F (36.9 C), blood pressure is 111/70 mmHg, pulse is 83/min, respirations are 16/min, and oxygen saturation is 98% on room air. Physical exam is notable for excoriations over the girl's anus and near her vagina. Suspected of infection with Giardia lamblia.\n\nNumbered sentences:\n0 A 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days.\n1 She states she has noticed her daughter scratching her buttocks and anus for the past week; however, now she is scratching her groin quite profusely as well.\n2 The mother notices that symptoms seem to be worse at night.\n3 The girl is otherwise healthy, is up to date on her vaccinations, and feels well.\n4 She was recently treated with amoxicillin for a middle ear infection.\n5 The child also had a recent bought of diarrhea that was profuse and watery that seems to be improving.\n6 Her temperature is 98.5 F (36.9 C), blood pressure is 111/70\n7 mmHg, pulse is\n8 83/min, respirations are 16/min, and oxygen saturation is 98% on room air.\n9 Physical exam is notable for excoriations over the girl's anus and near her vagina.\n10 Suspected of infection with Giardia lamblia.\n  }\n"
+          },
+          {
+            "role": "user",
+            "type": "text",
+            "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+          },
+          {
+            "role": "assistant",
+            "type": "text",
+            "content": "A 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days."
+          },
+          {
+            "role": "user",
+            "type": "text",
+            "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+          },
+          {
+            "role": "assistant",
+            "type": "text",
+            "content": "A 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days."
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b0"
+            }
+          },
+          {
+            "op": "SemMap",
+            "value": {
+              "value": "A 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days.",
+              "operator_position": 1,
+              "block_id": "b0"
+            }
+          },
+          {
+            "op": "SemMap",
+            "value": {
+              "value": "A 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days.",
+              "operator_position": 2,
+              "block_id": "b0"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 3,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-11\n\nClinical note:\nA 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months. Over the past 10 days, he has had low-grade fevers and night sweats. He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago. He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions. He does not use illicit drugs. The patient takes no medications. He appears weak. His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64 mm Hg. The lungs are clear to auscultation. A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space. There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers. Streptococcus sanguinis is seen on smear.\n\nNumbered sentences:\n0 A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.\n1 Over the past 10 days, he has had low-grade fevers and night sweats.\n2 He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago.\n3 He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions.\n4 He does not use illicit drugs.\n5 The patient takes no medications.\n6 He appears weak.\n7 His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64\n8 mm\n9 Hg.\n10 The lungs are clear to auscultation.\n11 A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space.\n12 There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n13 Streptococcus sanguinis is seen on smear.\n  }\n"
+          },
+          {
+            "role": "user",
+            "type": "text",
+            "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+          },
+          {
+            "role": "assistant",
+            "type": "text",
+            "content": "A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months."
+          },
+          {
+            "role": "user",
+            "type": "text",
+            "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+          },
+          {
+            "role": "assistant",
+            "type": "text",
+            "content": "A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months."
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b0"
+            }
+          },
+          {
+            "op": "SemMap",
+            "value": {
+              "value": "A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.",
+              "operator_position": 1,
+              "block_id": "b0"
+            }
+          },
+          {
+            "op": "SemMap",
+            "value": {
+              "value": "A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.",
+              "operator_position": 2,
+              "block_id": "b0"
+            }
+          }
+        ]
+      },
+      {
+        "idx": 4,
+        "input_context": [
+          {
+            "role": "user",
+            "type": "text",
+            "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-12\n\nClinical note:\nTwo days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain. The wound is swollen. He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings. He works on a farm on the outskirts of the city. He appears anxious. His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg. Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh. The skin over the thigh appears darker than the skin on the lower leg. There are multiple blisters around the wound. Light palpation around the wound causes severe pain; crepitus is present. Patient has a Rhizopus oryzae infection.\n\nNumbered sentences:\n0 Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm\n6 Hg.\n7 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n8 The skin over the thigh appears darker than the skin on the lower leg.\n9 There are multiple blisters around the wound.\n10 Light palpation around the wound causes severe pain; crepitus is present.\n11 Patient has a Rhizopus oryzae infection.\n  }\n"
+          },
+          {
+            "role": "user",
+            "type": "text",
+            "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+          },
+          {
+            "role": "assistant",
+            "type": "text",
+            "content": "Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg.\n6 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n7 The skin over the thigh appears darker than the skin on the lower leg.\n8 There are multiple blisters around the wound.\n9 Light palpation around the wound causes severe pain; crepitus is present.\n10 Patient has a Rhizopus oryzae infection."
+          },
+          {
+            "role": "user",
+            "type": "text",
+            "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+          },
+          {
+            "role": "assistant",
+            "type": "text",
+            "content": "Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg.\n6 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n7 The skin over the thigh appears darker than the skin on the lower leg.\n8 There are multiple blisters around the wound.\n9 Light palpation around the wound causes severe pain; crepitus is present.\n10 Patient has a Rhizopus oryzae infection."
+          }
+        ],
+        "right_input_context": [],
+        "outputs": [
+          {
+            "op": "SemFilter",
+            "value": {
+              "passed": true,
+              "operator_position": 0,
+              "block_id": "b1"
+            }
+          },
+          {
+            "op": "SemMap",
+            "value": {
+              "value": "Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg.\n6 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n7 The skin over the thigh appears darker than the skin on the lower leg.\n8 There are multiple blisters around the wound.\n9 Light palpation around the wound causes severe pain; crepitus is present.\n10 Patient has a Rhizopus oryzae infection.",
+              "operator_position": 1,
+              "block_id": "b1"
+            }
+          },
+          {
+            "op": "SemMap",
+            "value": {
+              "value": "Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg.\n6 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n7 The skin over the thigh appears darker than the skin on the lower leg.\n8 There are multiple blisters around the wound.\n9 Light palpation around the wound causes severe pain; crepitus is present.\n10 Patient has a Rhizopus oryzae infection.",
+              "operator_position": 2,
+              "block_id": "b1"
+            }
+          }
+        ]
+      }
+    ],
+    "block_stats": {
+      "query_id": "query-410ea81596f048d28cb541fedc20e48f",
+      "input_rows": 10,
+      "output_rows": 3,
+      "input_envelopes": 9,
+      "output_envelopes": 9,
+      "evaluated_blocks": 7,
+      "empty_blocks_bypassed": 2,
+      "fit_splits": 0,
+      "singleton_blocks": 2,
+      "final_tails": 1,
+      "calls_submitted": 7,
+      "calls_completed": 7,
+      "calls_failed": 0,
+      "prompt_tokens": 9189,
+      "reserved_output_tokens": 114688,
+      "actual_prompt_tokens": 9189,
+      "actual_output_tokens": 624,
+      "request_wall_seconds": 85.08206375781447,
+      "admission_wait_seconds": 4.99519519507885e-05,
+      "queue_wait_seconds": 0.008347228169441223,
+      "queue_peak": {
+        "0": 3,
+        "1": 2,
+        "2": 1
+      },
+      "stage_started": {
+        "0": 3181261.463748258,
+        "1": 3181264.967962504,
+        "2": 3181264.967986191
+      },
+      "stage_last_finish": {
+        "0": 3181265.064626048,
+        "1": 3181295.879606968,
+        "2": 3181315.277161297
+      },
+      "operator_stats": {
+        "0:BlockFilter": {
+          "operator_position": 0,
+          "operator": "BlockFilter",
+          "input_envelopes": 3,
+          "input_rows": 10,
+          "output_envelopes": 3,
+          "output_rows": 3,
+          "calls_submitted": 3,
+          "calls_completed": 3,
+          "calls_failed": 0,
+          "prompt_tokens": 5350,
+          "actual_prompt_tokens": 5350,
+          "output_tokens": 50,
+          "reserved_output_tokens": 49152,
+          "request_wall_seconds": 10.704193664714694,
+          "fit_splits": 0
+        },
+        "1:BlockMap": {
+          "operator_position": 1,
+          "operator": "BlockMap",
+          "input_envelopes": 3,
+          "input_rows": 3,
+          "output_envelopes": 2,
+          "output_rows": 3,
+          "calls_submitted": 2,
+          "calls_completed": 2,
+          "calls_failed": 0,
+          "prompt_tokens": 1743,
+          "actual_prompt_tokens": 1743,
+          "output_tokens": 287,
+          "reserved_output_tokens": 32768,
+          "request_wall_seconds": 42.84095645695925,
+          "fit_splits": 0
+        },
+        "2:BlockMap": {
+          "operator_position": 2,
+          "operator": "BlockMap",
+          "input_envelopes": 3,
+          "input_rows": 3,
+          "output_envelopes": 2,
+          "output_rows": 3,
+          "calls_submitted": 2,
+          "calls_completed": 2,
+          "calls_failed": 0,
+          "prompt_tokens": 2096,
+          "actual_prompt_tokens": 2096,
+          "output_tokens": 287,
+          "reserved_output_tokens": 32768,
+          "request_wall_seconds": 31.536913636140525,
+          "fit_splits": 0
+        }
+      },
+      "finish_reasons": {
+        "stop": 7
+      },
+      "peak_estimated_outstanding_reservation_bytes": 1785921536,
+      "first_final_survivor_seconds": 27.8095414750278
+    }
+  }
+}

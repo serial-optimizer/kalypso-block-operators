@@ -15,9 +15,19 @@ class RowMessage:
 
 
 @dataclass(frozen=True)
+class MapHistory:
+    instruction: str
+    value: str
+
+
+@dataclass(frozen=True)
 class BlockRow:
+    """Keep adapter history separate from the compact data sent to later maps."""
+
     row_id: str
     messages: tuple[RowMessage, ...]
+    source_messages: tuple[RowMessage, ...] | None = None
+    map_history: tuple[MapHistory, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -74,7 +84,12 @@ def source_row(row_id: str, messages: tuple[RowMessage, ...], *, right_data=()) 
             raise BlockConfigurationError("source messages must be RowMessage values")
         if message.role not in {"system", "user", "assistant"} or not isinstance(message.content, str):
             raise BlockConfigurationError("source messages require a supported role and text content")
-    return BlockRow(row_id=row_id, messages=tuple(messages))
+    frozen_messages = tuple(messages)
+    return BlockRow(
+        row_id=row_id,
+        messages=frozen_messages,
+        source_messages=frozen_messages,
+    )
 
 
 def validate_batch(batch: BlockBatch) -> None:

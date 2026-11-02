@@ -317,6 +317,14 @@ includes the whole three-stage query. A map row is valid when each stage adds
 one `SemMap` result for it; accuracy and complete-map row counts are reported
 separately so dropped or failed rows are visible.
 
+Block map prompts include each active row's original source messages and
+previous map instruction/result pairs. They omit the accumulated operation
+transcript, such as earlier task prompts and unrelated filter output. The
+adapter still retains that row-local transcript in its final `input_context`.
+A structurally valid map response may still contain the wrong semantic value;
+the output grammar validates row IDs and string encoding, not whether a value
+is a sentence ID or a corrected sentence.
+
 For detailed information on the experiment setup, please refer to the paper.
 
 Full benchmark datasets are available as zip files on

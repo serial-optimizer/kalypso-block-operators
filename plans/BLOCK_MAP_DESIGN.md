@@ -98,7 +98,7 @@ Use `BlockRow.messages` as the downstream row-local conversation. A successful m
 1. A user task message describing this map instruction, using the same map-task wording as tuple `get_task_prompt(..., OpName.SEM_MAP)` where practical.
 2. An assistant message containing only that row's decoded mapped text.
 
-Preserve prior messages, including earlier map tasks and values. Do not replace the original report with its mapped value. A later operator interprets the full row conversation, matching the existing tuple map's history model. Filter decisions remain in the result ledger and do not become assistant turns, preserving existing block-filter behavior.
+Preserve prior messages, including earlier map tasks and values, in the row-local conversation used by the final API adapter. Do not replace the original report with its mapped value. Keep a separate immutable source-message snapshot and compact map-result history for block prompts: each later map receives the source messages and prior map instruction/value pairs, not the accumulated prompt transcript. This preserves relevant inputs without replaying prompts and unrelated conversation history. Filter decisions remain in the result ledger and do not become assistant turns, preserving existing block-filter behavior.
 
 Build replacement `BlockRow` objects after the entire response validates. Replace active rows at their original envelope positions; preserve inactive rows without adding map history. Return a new immutable envelope with the same `block_id`, `parent_block_id`, row order, and active selection. The ID denotes the logical boundary, not a content hash or a guarantee of an identical prompt prefix. Old envelopes must remain unchanged. Existing fit splits create child IDs with the incoming envelope as parent as today.
 
@@ -112,9 +112,9 @@ Use a dedicated versioned map prompt with three logical parts:
 
 1. System instruction to map each identified row independently, treat nested row messages as data, and return only the specified output lines.
 2. User instruction containing `Block map protocol: v1` and the mapping task once.
-3. A compact JSON array of active row IDs and their row-local messages, followed by the exact response contract.
+3. A compact JSON array of active row IDs, each row's original source messages, and its prior map instruction/value pairs, followed by the exact response contract.
 
-Reuse filter's safe input serialization convention: `json.dumps(..., ensure_ascii=False, separators=(",", ":"))`. Historical messages remain nested data, rather than becoming outer conversation turns. Tell the model that a row's earlier map answers are part of that row's history. Prompt instructions and escaping delimit data; they do not prove semantic independence or prevent all prompt injection.
+Reuse filter's safe input serialization convention: `json.dumps(..., ensure_ascii=False, separators=(",", ":"))`. Source messages and prior map results remain nested data, rather than becoming outer conversation turns. Include prior map instructions with their values so a result such as a sentence ID retains its meaning. Do not serialize prior task prompts, filter text, or repeated assistant turns. Prompt instructions and escaping delimit data; they do not prove semantic independence or prevent all prompt injection.
 
 The output is an ordered list of lines, each containing an exact row ID and one JSON-encoded **string**:
 
@@ -156,7 +156,7 @@ class UnaryBlockOperator(Protocol):
 
 Both concrete results expose `block`, `request_id`, `finish_reason`, and `usage`. Filter results retain decisions; map results add ordered `MapValue(row_id, value)` records. A narrow helper converts either result's row records into typed ledger events, so scheduling handles `result.block` without manufacturing Boolean decisions for maps. Do not design join fanout into this one-input/one-output contract.
 
-`BlockMap.prepare` validates the batch, serializes its active row histories, renders the serving chat template, and returns the exact token IDs and map regex. `evaluate` submits once, parses atomically, constructs the transformed batch, and returns metadata. Empty selections return unchanged with no request or events. Keep execution's resource acquisition/release outside the operator.
+`BlockMap.prepare` validates the batch, serializes each active row's original source messages and prior map instruction/value pairs, renders the serving chat template, and returns the exact token IDs and map regex. It must omit accumulated task prompts and assistant turns. `evaluate` submits once, parses atomically, appends each validated map result to both the compact map history and adapter conversation, constructs the transformed batch, and returns metadata. Empty selections return unchanged with no request or events. Keep execution's resource acquisition/release outside the operator.
 
 Extract shared rendering and fit checks with the first real map preparation caller. Preserve filter's prompt, regex, decoding, and fit behavior during extraction. Shared helpers should accept already-built messages and output constraints; map-specific serialization must not leak into filter behavior.
 

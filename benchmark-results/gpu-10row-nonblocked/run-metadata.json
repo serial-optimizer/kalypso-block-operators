@@ -1,0 +1,52 @@
+{
+  "benchmark": "MEDEC filter_map_map",
+  "timestamp_utc": "2026-11-02T18:27:38Z",
+  "mode": "tuple (non-blocked)",
+  "dataset": {
+    "path": "input/MEDEC-10.csv",
+    "source": "vllm/kalypso/benchmark/sample_data/MEDEC-TrainingSet-1000.csv",
+    "selection": "first 10 data rows, plus header"
+  },
+  "model": "meta-llama/Llama-3.2-1B-Instruct",
+  "server": {
+    "vllm_version": "0.1.dev12404+gc89790c47",
+    "torch_version": "2.9.0+cu128",
+    "max_model_len": 16384,
+    "gpu_memory_utilization": 0.8,
+    "attention_backend": "TRITON_ATTN"
+  },
+  "host": {
+    "provider": "Vast.ai",
+    "gpu": "NVIDIA GeForce RTX 2070",
+    "gpu_vram_gib": 8,
+    "gpu_fraction": 0.5,
+    "compute_capability": "7.5",
+    "instance_id": 58860689,
+    "disk_gib": 25,
+    "hourly_rate_usd_including_disk": 0.066944,
+    "destroyed_after_artifacts_downloaded": true
+  },
+  "result": {
+    "artifact": "medec-filter-map-map-tuple-20261102T182738Z.json",
+    "client_latency_sec": 6.486,
+    "server_latency_sec": 6.477,
+    "input_rows": 10,
+    "output_rows": 10,
+    "rows_with_both_maps": 10,
+    "parsed_filter_rows": 10,
+    "filter_accuracy": 0.7,
+    "filter_confusion_matrix": {
+      "true_positive": 7,
+      "false_positive": 3,
+      "true_negative": 0,
+      "false_negative": 0
+    },
+    "throughput_rows_per_sec": 1.5419,
+    "map_accuracy_measured": false
+  },
+  "retry_context": {
+    "initial_max_model_len": 4096,
+    "initial_attempt_artifact": "medec-filter-map-map-failed-20261102T182604Z.json",
+    "failure": "SemMap retried with max_tokens=8192; prompt_tokens + max_tokens exceeded 4096. Rerun used max_model_len=16384."
+  }
+}

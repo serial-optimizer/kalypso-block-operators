@@ -394,6 +394,9 @@ def test_filter_map_map_keeps_map_history_row_local_and_returns_transformed_rows
         assert f"report {int(row_id[1:])}" in second_map_payload
         assert f"Sentence for {row_id}" in second_map_payload
         assert f"Correction for {row_id}" not in second_map_payload
+    assert '"prior_map_results"' in tokenizer.messages[-1][2]["content"]
+    assert "keep" not in second_map_payload
+    assert "Return only TRUE or FALSE" not in second_map_payload
 
 
 def test_cancellation_releases_active_memory_reservations():

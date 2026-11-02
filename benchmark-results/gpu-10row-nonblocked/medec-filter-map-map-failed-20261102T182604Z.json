@@ -1,0 +1,32 @@
+{
+  "benchmark": "MEDEC filter_map_map",
+  "mode": "tuple",
+  "request": {
+    "data_path": "/workspace/medec/MEDEC-10.csv",
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE."
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation."
+        }
+      },
+      {
+        "op": "sem_map",
+        "args": {
+          "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation."
+        }
+      }
+    ],
+    "blocking": false,
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+  },
+  "client_latency_sec": 4.608,
+  "status_code": 500,
+  "response_text": "Internal Server Error"
+}

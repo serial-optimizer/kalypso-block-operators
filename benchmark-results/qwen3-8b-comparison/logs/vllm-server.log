@@ -1,0 +1,884 @@
+WARNING 11-02 04:08:49 [argparse_utils.py:195] With `vllm serve`, you should provide the model as a positional argument or in a config file instead of via the `--model` option. The `--model` option will be removed in v0.13.
+(APIServer pid=1573) INFO 11-02 04:08:49 [api_server.py:1580] vLLM API server version 0.1.dev12397+ge6bbb233d
+(APIServer pid=1573) INFO 11-02 04:08:49 [utils.py:253] non-default args: {'model_tag': 'Qwen/Qwen3-8B', 'port': 8003, 'model': 'Qwen/Qwen3-8B', 'max_model_len': 4096, 'attention_backend': 'TRITON_ATTN', 'enable_prefix_caching': True, 'max_num_seqs': 4, 'structured_outputs_config': StructuredOutputsConfig(backend='xgrammar', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False)}
+(APIServer pid=1573) WARNING 11-02 04:08:49 [arg_utils.py:1181] The global random seed is set to 0. Since VLLM_ENABLE_V1_MULTIPROCESSING is set to False, this may affect the random state of the Python process that launched vLLM.
+(APIServer pid=1573) INFO 11-02 04:08:58 [model.py:514] Resolved architecture: Qwen3ForCausalLM
+(APIServer pid=1573) INFO 11-02 04:08:58 [model.py:1661] Using max model len 4096
+(APIServer pid=1573) INFO 11-02 04:08:58 [scheduler.py:230] Chunked prefill is enabled with max_num_batched_tokens=2048.
+(EngineCore_DP0 pid=1719) INFO 11-02 04:09:11 [core.py:93] Initializing a V1 LLM engine (v0.1.dev12397+ge6bbb233d) with config: model='Qwen/Qwen3-8B', speculative_config=None, tokenizer='Qwen/Qwen3-8B', skip_tokenizer_init=False, tokenizer_mode=auto, revision=None, tokenizer_revision=None, trust_remote_code=False, dtype=torch.bfloat16, max_seq_len=4096, download_dir=None, load_format=auto, tensor_parallel_size=1, pipeline_parallel_size=1, data_parallel_size=1, disable_custom_all_reduce=False, quantization=None, enforce_eager=False, kv_cache_dtype=auto, device_config=cuda, structured_outputs_config=StructuredOutputsConfig(backend='xgrammar', disable_fallback=False, disable_any_whitespace=False, disable_additional_properties=False, reasoning_parser='', reasoning_parser_plugin='', enable_in_reasoning=False), observability_config=ObservabilityConfig(show_hidden_metrics_for_version=None, otlp_traces_endpoint=None, collect_detailed_traces=None, kv_cache_metrics=False, kv_cache_metrics_sample=0.01, cudagraph_metrics=False, enable_layerwise_nvtx_tracing=False), seed=0, served_model_name=Qwen/Qwen3-8B, enable_prefix_caching=True, enable_chunked_prefill=True, pooler_config=None, compilation_config={'level': None, 'mode': <CompilationMode.VLLM_COMPILE: 3>, 'debug_dump_path': None, 'cache_dir': '', 'compile_cache_save_format': 'binary', 'backend': 'inductor', 'custom_ops': ['none'], 'splitting_ops': ['vllm::unified_attention', 'vllm::unified_attention_with_output', 'vllm::unified_mla_attention', 'vllm::unified_mla_attention_with_output', 'vllm::mamba_mixer2', 'vllm::mamba_mixer', 'vllm::short_conv', 'vllm::linear_attention', 'vllm::plamo2_mamba_mixer', 'vllm::gdn_attention_core', 'vllm::kda_attention', 'vllm::sparse_attn_indexer'], 'compile_mm_encoder': False, 'compile_sizes': [], 'compile_ranges_split_points': [2048], 'inductor_compile_config': {'enable_auto_functionalized_v2': False, 'combo_kernels': True, 'benchmark_combo_kernel': True}, 'inductor_passes': {}, 'cudagraph_mode': <CUDAGraphMode.FULL_AND_PIECEWISE: (2, 1)>, 'cudagraph_num_of_warmups': 1, 'cudagraph_capture_sizes': [1, 2, 4, 8], 'cudagraph_copy_inputs': False, 'cudagraph_specialize_lora': True, 'use_inductor_graph_partition': False, 'pass_config': {'fuse_norm_quant': False, 'fuse_act_quant': False, 'fuse_attn_quant': False, 'eliminate_noops': True, 'enable_sp': False, 'fuse_gemm_comms': False, 'fuse_allreduce_rms': False}, 'max_cudagraph_capture_size': 8, 'dynamic_shapes_config': {'type': <DynamicShapesType.BACKED: 'backed'>, 'evaluate_guards': False}, 'local_cache_dir': None}
+(EngineCore_DP0 pid=1719) INFO 11-02 04:09:12 [parallel_state.py:1203] world_size=1 rank=0 local_rank=0 distributed_init_method=tcp://172.17.0.2:48451 backend=nccl
+(EngineCore_DP0 pid=1719) INFO 11-02 04:09:12 [parallel_state.py:1411] rank 0 in world size 1 is assigned as DP rank 0, PP rank 0, PCP rank 0, TP rank 0, EP rank 0
+(EngineCore_DP0 pid=1719) INFO 11-02 04:09:13 [gpu_model_runner.py:3562] Starting to load model Qwen/Qwen3-8B...
+(EngineCore_DP0 pid=1719) INFO 11-02 04:09:13 [cuda.py:315] Using AttentionBackendEnum.TRITON_ATTN backend.
+(EngineCore_DP0 pid=1719) /workspace/kalypso/.venv/lib/python3.11/site-packages/tvm_ffi/_optional_torch_c_dlpack.py:192: UserWarning: Failed to JIT torch c dlpack extension, EnvTensorAllocator will not be enabled.
+(EngineCore_DP0 pid=1719) We recommend installing via `pip install torch-c-dlpack-ext`
+(EngineCore_DP0 pid=1719)   warnings.warn(
+(EngineCore_DP0 pid=1719) INFO 11-02 04:11:30 [weight_utils.py:487] Time spent downloading weights for Qwen/Qwen3-8B: 133.896897 seconds
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards:   0% Completed | 0/5 [00:00<?, ?it/s]
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards:  20% Completed | 1/5 [00:00<00:01,  3.14it/s]
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards:  40% Completed | 2/5 [00:01<00:01,  1.61it/s]
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards:  60% Completed | 3/5 [00:02<00:01,  1.21it/s]
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards:  80% Completed | 4/5 [00:03<00:00,  1.07it/s]
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:04<00:00,  1.01it/s]
+(EngineCore_DP0 pid=1719)
+Loading safetensors checkpoint shards: 100% Completed | 5/5 [00:04<00:00,  1.13it/s]
+(EngineCore_DP0 pid=1719)
+(EngineCore_DP0 pid=1719) INFO 11-02 04:11:35 [default_loader.py:308] Loading weights took 4.53 seconds
+(EngineCore_DP0 pid=1719) INFO 11-02 04:11:36 [gpu_model_runner.py:3659] Model loading took 15.2683 GiB memory and 141.858345 seconds
+(EngineCore_DP0 pid=1719) INFO 11-02 04:11:45 [backends.py:643] Using cache directory: /root/.cache/vllm/torch_compile_cache/8592a066d7/rank_0_0/backbone for vLLM's torch.compile
+(EngineCore_DP0 pid=1719) INFO 11-02 04:11:45 [backends.py:703] Dynamo bytecode transform time: 9.36 s
+(EngineCore_DP0 pid=1719) [rank0]:W1102 04:11:56.449000 1719 torch/_inductor/utils.py:1558] Not enough SMs to use max_autotune_gemm mode
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:04 [backends.py:261] Cache the graph of compile range (1, 2048) for later use
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:13 [backends.py:278] Compiling a graph for compile range (1, 2048) takes 18.51 s
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:13 [monitor.py:34] torch.compile takes 27.87 s in total
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:14 [gpu_worker.py:375] Available KV cache memory: 1.10 GiB
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:15 [kv_cache_utils.py:1292] GPU KV cache size: 7,984 tokens
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:15 [kv_cache_utils.py:1297] Maximum concurrency for 4,096 tokens per request: 1.95x
+(EngineCore_DP0 pid=1719)
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):   0%|          | 0/4 [00:00<?, ?it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE):  50%|█████     | 2/4 [00:00<00:00, 13.25it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:00<00:00, 12.36it/s]
+Capturing CUDA graphs (mixed prefill-decode, PIECEWISE): 100%|██████████| 4/4 [00:00<00:00, 12.47it/s]
+(EngineCore_DP0 pid=1719)
+Capturing CUDA graphs (decode, FULL):   0%|          | 0/3 [00:00<?, ?it/s]
+Capturing CUDA graphs (decode, FULL):  33%|███▎      | 1/3 [00:01<00:03,  1.53s/it]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 3/3 [00:02<00:00,  1.29it/s]
+Capturing CUDA graphs (decode, FULL): 100%|██████████| 3/3 [00:02<00:00,  1.17it/s]
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:18 [gpu_model_runner.py:4587] Graph capturing finished in 4 secs, took 0.08 GiB
+(EngineCore_DP0 pid=1719) INFO 11-02 04:12:18 [core.py:259] init engine (profile, create kv cache, warmup model) took 42.89 seconds
+(APIServer pid=1573) INFO 11-02 04:12:21 [api_server.py:1302] Supported tasks: ['generate']
+(APIServer pid=1573) WARNING 11-02 04:12:21 [model.py:1487] Default sampling parameters have been overridden by the model's Hugging Face generation config recommended from the model creator. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(APIServer pid=1573) INFO 11-02 04:12:21 [serving_responses.py:201] Using default chat sampling params from model: {'temperature': 0.6, 'top_k': 20, 'top_p': 0.95}
+(APIServer pid=1573) INFO 11-02 04:12:21 [serving_chat.py:137] Using default chat sampling params from model: {'temperature': 0.6, 'top_k': 20, 'top_p': 0.95}
+(APIServer pid=1573) INFO 11-02 04:12:21 [serving_completion.py:77] Using default completion sampling params from model: {'temperature': 0.6, 'top_k': 20, 'top_p': 0.95}
+(APIServer pid=1573) INFO 11-02 04:12:21 [serving_chat.py:137] Using default chat sampling params from model: {'temperature': 0.6, 'top_k': 20, 'top_p': 0.95}
+(APIServer pid=1573) INFO 11-02 04:12:21 [api_server.py:1513] Starting Semantic Query processor
+(APIServer pid=1573) INFO 11-02 04:12:21 [api_server.py:1525] Semantic Query processor KV budget: per_gpu=1.10 GiB tp_size=1 total=1.10 GiB
+(APIServer pid=1573) INFO 11-02 04:12:22 [api_server.py:1654] Starting vLLM API server 0 on http://0.0.0.0:8003
+(APIServer pid=1573) INFO 11-02 04:12:22 [launcher.py:38] Available routes are:
+(APIServer pid=1573) INFO 11-02 04:12:22 [launcher.py:46] Route: /openapi.json, Methods: GET, HEAD
+(APIServer pid=1573) INFO 11-02 04:12:22 [launcher.py:46] Route: /docs, Methods: GET, HEAD
+(APIServer pid=1573) INFO 11-02 04:12:22 [launcher.py:46] Route: /docs/oauth2-redirect, Methods: GET, HEAD
+(APIServer pid=1573) INFO 11-02 04:12:22 [launcher.py:46] Route: /redoc, Methods: GET, HEAD
+(APIServer pid=1573) INFO 11-02 04:12:22 [launcher.py:46] Route: /metrics, Methods: GET
+(APIServer pid=1573) INFO:     Started server process [1573]
+(APIServer pid=1573) INFO:     Waiting for application startup.
+(APIServer pid=1573) INFO:     Application startup complete.
+(APIServer pid=1573) INFO:     127.0.0.1:42818 - "GET /v1/models HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO:     127.0.0.1:46672 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) === Semantic Execute Request ===
+(APIServer pid=1573) Query:
+(APIServer pid=1573) [{'op': 'sem_filter', 'args': {'prompt': 'This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.'}}]
+(APIServer pid=1573) data_path:
+(APIServer pid=1573) /workspace/medec/MEDEC-TrainingSet-1000.csv
+(APIServer pid=1573) ================================
+(APIServer pid=1573) query called
+(APIServer pid=1573) [1] PIPELINE
+(APIServer pid=1573)   (1) STAGE stage_id=1 behavior=TUPLE_INDEPENDENT ops=['SemFilter'] fanout=None
+(APIServer pid=1573) [sched] 04:12:34 start task=100 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.1/1.2     999     1
+(APIServer pid=1573) INFO 11-02 04:12:35 [chat_utils.py:590] Detected the chat template content format to be 'string'. You can set `--chat-template-content-format` to override this.
+(APIServer pid=1573) INFO:     127.0.0.1:46690 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:12:37 finish task=100 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     989    10
+(APIServer pid=1573) [sched] 04:12:38 finish task=107 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2     984     9
+(APIServer pid=1573) [sched] 04:12:39 finish task=112 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     976    11
+(APIServer pid=1573) [sched] 04:12:41 finish task=119 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     969    12  FULL
+(APIServer pid=1573) [sched] 04:12:42 finish task=124 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     963    12  FULL
+(APIServer pid=1573) [sched] 04:12:43 start task=144 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.2/1.2     955    13  FULL
+(APIServer pid=1573) INFO 11-02 04:12:44 [loggers.py:248] Engine 000: Avg prompt throughput: 2306.0 tokens/s, Avg generation throughput: 28.6 tokens/s, Running: 2 reqs, Waiting: 9 reqs, GPU KV cache usage: 12.0%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) [sched] 04:12:44 finish task=136 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     952    11
+(APIServer pid=1573) [sched] 04:12:45 finish task=143 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     944    13
+(APIServer pid=1573) [sched] 04:12:46 finish task=149 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     940    11
+(APIServer pid=1573) INFO:     127.0.0.1:37252 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:12:48 finish task=156 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     934     9
+(APIServer pid=1573) [sched] 04:12:49 finish task=163 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     927    10
+(APIServer pid=1573) [sched] 04:12:51 finish task=168 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     921    10
+(APIServer pid=1573) [sched] 04:12:52 finish task=175 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2     915    10
+(APIServer pid=1573) [sched] 04:12:53 finish task=181 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     909    10
+(APIServer pid=1573) INFO 11-02 04:12:54 [loggers.py:248] Engine 000: Avg prompt throughput: 3269.7 tokens/s, Avg generation throughput: 38.8 tokens/s, Running: 2 reqs, Waiting: 5 reqs, GPU KV cache usage: 20.3%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) [sched] 04:12:54 finish task=187 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     903    10
+(APIServer pid=1573) [sched] 04:12:56 finish task=193 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     896    11
+(APIServer pid=1573) [sched] 04:12:57 finish task=199 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     890    11
+(APIServer pid=1573) [sched] 04:12:58 finish task=205 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     885    10
+(APIServer pid=1573) [sched] 04:12:59 finish task=210 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2     880     9
+(APIServer pid=1573) [sched] 04:13:01 finish task=217 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     873    10
+(APIServer pid=1573) [sched] 04:13:02 finish task=222 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     867    10
+(APIServer pid=1573) [sched] 04:13:03 finish task=228 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     862     9
+(APIServer pid=1573) INFO 11-02 04:13:04 [loggers.py:248] Engine 000: Avg prompt throughput: 3208.8 tokens/s, Avg generation throughput: 38.4 tokens/s, Running: 2 reqs, Waiting: 4 reqs, GPU KV cache usage: 13.5%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) [sched] 04:13:04 finish task=234 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     856     9
+(APIServer pid=1573) [sched] 04:13:06 finish task=241 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     850     9
+(APIServer pid=1573) [sched] 04:13:07 finish task=246 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     845     8
+(APIServer pid=1573) [sched] 04:13:08 finish task=251 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     840     9  FULL
+(APIServer pid=1573) [sched] 04:13:10 finish task=256 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     832    11
+(APIServer pid=1573) [sched] 04:13:11 finish task=264 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     825    10  FULL
+(APIServer pid=1573) [sched] 04:13:12 finish task=271 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     819    10
+(APIServer pid=1573) INFO 11-02 04:13:14 [loggers.py:248] Engine 000: Avg prompt throughput: 3311.0 tokens/s, Avg generation throughput: 36.8 tokens/s, Running: 4 reqs, Waiting: 7 reqs, GPU KV cache usage: 33.5%, Prefix cache hit rate: 7.1%
+(APIServer pid=1573) [sched] 04:13:14 finish task=277 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     813    10
+(APIServer pid=1573) [sched] 04:13:15 finish task=282 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     808     9
+(APIServer pid=1573) [sched] 04:13:16 finish task=289 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     800    11
+(APIServer pid=1573) [sched] 04:13:18 finish task=296 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     792    11
+(APIServer pid=1573) [sched] 04:13:19 finish task=302 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     788     9
+(APIServer pid=1573) [sched] 04:13:21 finish task=308 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     783     8
+(APIServer pid=1573) [sched] 04:13:22 finish task=313 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     778     9
+(APIServer pid=1573) [sched] 04:13:23 finish task=319 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     771    10
+(APIServer pid=1573) INFO 11-02 04:13:24 [loggers.py:248] Engine 000: Avg prompt throughput: 3270.6 tokens/s, Avg generation throughput: 36.8 tokens/s, Running: 2 reqs, Waiting: 6 reqs, GPU KV cache usage: 16.7%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) ERROR:    Exception in ASGI application
+(APIServer pid=1573) Traceback (most recent call last):
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/uvicorn/protocols/http/httptools_impl.py", line 422, in run_asgi
+(APIServer pid=1573)     result = await app(  # type: ignore[func-returns-value]
+(APIServer pid=1573)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/uvicorn/middleware/proxy_headers.py", line 63, in __call__
+(APIServer pid=1573)     return await self.app(scope, receive, send)
+(APIServer pid=1573)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/applications.py", line 1194, in __call__
+(APIServer pid=1573)     await super().__call__(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/applications.py", line 96, in __call__
+(APIServer pid=1573)     await self.middleware_stack(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/middleware/errors.py", line 186, in __call__
+(APIServer pid=1573)     raise exc
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/middleware/errors.py", line 164, in __call__
+(APIServer pid=1573)     await self.app(scope, receive, _send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/telemetry/_asgi.py", line 151, in __call__
+(APIServer pid=1573)     await self.app(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/middleware/cors.py", line 91, in __call__
+(APIServer pid=1573)     await self.simple_response(scope, receive, send, request_headers=headers)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/middleware/cors.py", line 149, in simple_response
+(APIServer pid=1573)     await self.app(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/prometheus_fastapi_instrumentator/middleware.py", line 180, in __call__
+(APIServer pid=1573)     raise exc
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/prometheus_fastapi_instrumentator/middleware.py", line 178, in __call__
+(APIServer pid=1573)     await self.app(scope, receive, send_wrapper)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/middleware/exceptions.py", line 63, in __call__
+(APIServer pid=1573)     await wrap_app_handling_exceptions(self.app, conn)(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+(APIServer pid=1573)     raise exc
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+(APIServer pid=1573)     await app(scope, receive, sender)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/middleware/asyncexitstack.py", line 18, in __call__
+(APIServer pid=1573)     await self.app(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/routing.py", line 683, in __call__
+(APIServer pid=1573)     await self.middleware_stack(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 2811, in app
+(APIServer pid=1573)     await route.handle(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 1839, in handle
+(APIServer pid=1573)     await self.original_router.handle(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 2894, in handle
+(APIServer pid=1573)     await included_router._handle_selected(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 1865, in _handle_selected
+(APIServer pid=1573)     await original_route.handle(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 1328, in handle
+(APIServer pid=1573)     await effective_context.app(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 166, in app
+(APIServer pid=1573)     await wrap_app_handling_exceptions(app, request)(scope, receive, send)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/_exception_handler.py", line 53, in wrapped_app
+(APIServer pid=1573)     raise exc
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/starlette/_exception_handler.py", line 42, in wrapped_app
+(APIServer pid=1573)     await app(scope, receive, sender)
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 152, in app
+(APIServer pid=1573)     response = await f(request)
+(APIServer pid=1573)                ^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 745, in app
+(APIServer pid=1573)     raw_response = await run_endpoint_function(
+(APIServer pid=1573)                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/.venv/lib/python3.11/site-packages/fastapi/routing.py", line 372, in run_endpoint_function
+(APIServer pid=1573)     return await dependant.call(**values)
+(APIServer pid=1573)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/entrypoints/openai/api_server.py", line 647, in semantic_query
+(APIServer pid=1573)     execution_result = await processor.execute(
+(APIServer pid=1573)                        ^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/query_processor.py", line 174, in execute
+(APIServer pid=1573)     return await self._execute_locked(raw_request, query, blocking)
+(APIServer pid=1573)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/query_processor.py", line 197, in _execute_locked
+(APIServer pid=1573)     return await plan.execute(raw_request, query)
+(APIServer pid=1573)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/controller/plan.py", line 540, in execute
+(APIServer pid=1573)     out, _ = await self.plan_executor.execute(ctxs, plan)
+(APIServer pid=1573)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/execution/pipeline_execution.py", line 64, in execute
+(APIServer pid=1573)     ctxs, stage_stat = await self.pipeline_executor.execute_tasks(
+(APIServer pid=1573)                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/execution/pipeline_execution.py", line 407, in execute_tasks
+(APIServer pid=1573)     result = future.result()
+(APIServer pid=1573)              ^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/controller/stage.py", line 184, in run_task
+(APIServer pid=1573)     keep_going = await op(
+(APIServer pid=1573)                  ^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/sem_ops/filters.py", line 133, in __call__
+(APIServer pid=1573)     return await self._run_single(ctx, priority=priority)
+(APIServer pid=1573)            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/sem_ops/filters.py", line 82, in _run_single
+(APIServer pid=1573)     output = await ctx.state.executor.execute(
+(APIServer pid=1573)              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/execution/vllm_executor.py", line 101, in execute
+(APIServer pid=1573)     return await llm_func(
+(APIServer pid=1573)            ^^^^^^^^^^^^^^^
+(APIServer pid=1573)   File "/workspace/kalypso/vllm/kalypso/execution/vllm_executor.py", line 143, in chatcomplete
+(APIServer pid=1573)     raise ClientDisconnectedError("client disconnected; LLM call cancelled")
+(APIServer pid=1573) vllm.kalypso.execution.vllm_executor.ClientDisconnectedError: client disconnected; LLM call cancelled
+(APIServer pid=1573) [sched] 04:13:24 finish task=325 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2     764    11
+(APIServer pid=1573) [sched] 04:13:26 finish task=332 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     758     9
+(APIServer pid=1573) [sched] 04:13:27 finish task=346 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     753     8
+(APIServer pid=1573) [QueryProcessor] QUERY_KV_STATS {"decode_time_seconds": 135.58323173620738, "decode_tokens": 1918, "elapsed_seconds": 54.555970935034566, "inference_time_seconds": 201.7400128323352, "kv_blocks_evicted": 0, "kv_eviction_metric_available": false, "llm_work_metrics_available": true, "preemptions": 0, "prefill_time_seconds": 66.15678109612782, "prefill_tokens_computed": 149687, "prefix_hit_fraction": 0.07044562754453512, "prefix_tokens_computed_on_miss": 151377, "prefix_tokens_queried": 162849, "prefix_tokens_reused": 11472, "prompt_tokens": 161063, "query_id": "query-f7e6193ddfc04ab48c938ad6a4dadc12", "scope": "process_delta"}
+(APIServer pid=1573) INFO:     127.0.0.1:48166 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:13:34 [loggers.py:248] Engine 000: Avg prompt throughput: 916.2 tokens/s, Avg generation throughput: 12.4 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) INFO 11-02 04:13:44 [loggers.py:248] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) INFO:     127.0.0.1:51676 - "POST /v1/chat/completions HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO:     127.0.0.1:37856 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) === Semantic Execute Request ===
+(APIServer pid=1573) Query:
+(APIServer pid=1573) [{'op': 'sem_filter', 'args': {'prompt': 'This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.\n/no_think'}}]
+(APIServer pid=1573) data_path:
+(APIServer pid=1573) /workspace/medec/MEDEC-TrainingSet-1000.csv
+(APIServer pid=1573) ================================
+(APIServer pid=1573) query called
+(APIServer pid=1573) [1] PIPELINE
+(APIServer pid=1573)   (1) STAGE stage_id=1 behavior=TUPLE_INDEPENDENT ops=['SemFilter'] fanout=None
+(APIServer pid=1573) [sched] 04:13:54 start task=1438 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.1/1.2     999     1
+(APIServer pid=1573) INFO 11-02 04:13:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1.6 tokens/s, Avg generation throughput: 0.6 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:13:55 finish task=1440 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     987    10
+(APIServer pid=1573) INFO:     127.0.0.1:37880 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:13:56 finish task=1446 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     981    10  FULL
+(APIServer pid=1573) [sched] 04:13:57 finish task=1452 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     974    11
+(APIServer pid=1573) [sched] 04:13:58 finish task=1458 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     967    12  FULL
+(APIServer pid=1573) [sched] 04:13:59 finish task=1467 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     960    11
+(APIServer pid=1573) [sched] 04:14:01 finish task=1474 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     952    11
+(APIServer pid=1573) [sched] 04:14:02 finish task=1482 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     942    13
+(APIServer pid=1573) [sched] 04:14:03 finish task=1491 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     937    10
+(APIServer pid=1573) INFO 11-02 04:14:04 [loggers.py:248] Engine 000: Avg prompt throughput: 3616.2 tokens/s, Avg generation throughput: 33.8 tokens/s, Running: 2 reqs, Waiting: 5 reqs, GPU KV cache usage: 16.7%, Prefix cache hit rate: 7.2%
+(APIServer pid=1573) [sched] 04:14:04 finish task=1496 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     932     9
+(APIServer pid=1573) [sched] 04:14:06 finish task=1502 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     925    10
+(APIServer pid=1573) [sched] 04:14:07 finish task=1510 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     917    10
+(APIServer pid=1573) [sched] 04:14:09 finish task=1519 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     909    10
+(APIServer pid=1573) [sched] 04:14:10 finish task=1524 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     903    10
+(APIServer pid=1573) [sched] 04:14:11 finish task=1531 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     896    11
+(APIServer pid=1573) [sched] 04:14:12 finish task=1538 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     889    10
+(APIServer pid=1573) INFO 11-02 04:14:14 [loggers.py:248] Engine 000: Avg prompt throughput: 3535.0 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 2 reqs, Waiting: 5 reqs, GPU KV cache usage: 12.4%, Prefix cache hit rate: 7.1%
+(APIServer pid=1573) [sched] 04:14:14 finish task=1546 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     881    10  FULL
+(APIServer pid=1573) [sched] 04:14:15 finish task=1552 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     875    10
+(APIServer pid=1573) [sched] 04:14:16 finish task=1558 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     869    10
+(APIServer pid=1573) [sched] 04:14:17 finish task=1565 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     863    10
+(APIServer pid=1573) [sched] 04:14:18 finish task=1571 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     857    10
+(APIServer pid=1573) [sched] 04:14:19 finish task=1576 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     851    10
+(APIServer pid=1573) [sched] 04:14:21 finish task=1582 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     847     8
+(APIServer pid=1573) [sched] 04:14:22 finish task=1588 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     840     9
+(APIServer pid=1573) [sched] 04:14:23 finish task=1595 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     832    11
+(APIServer pid=1573) INFO 11-02 04:14:24 [loggers.py:248] Engine 000: Avg prompt throughput: 3797.3 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 2 reqs, Waiting: 6 reqs, GPU KV cache usage: 16.1%, Prefix cache hit rate: 7.1%
+(APIServer pid=1573) [sched] 04:14:25 finish task=1603 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     825    10
+(APIServer pid=1573) [sched] 04:14:26 finish task=1608 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     819    10
+(APIServer pid=1573) [sched] 04:14:27 finish task=1615 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     813    10  FULL
+(APIServer pid=1573) [sched] 04:14:28 finish task=1621 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     808     9
+(APIServer pid=1573) [sched] 04:14:29 finish task=1627 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     800    11
+(APIServer pid=1573) [sched] 04:14:31 finish task=1634 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     792    11
+(APIServer pid=1573) [sched] 04:14:32 finish task=1641 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     788     9
+(APIServer pid=1573) [sched] 04:14:33 finish task=1646 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     783     8
+(APIServer pid=1573) INFO 11-02 04:14:34 [loggers.py:248] Engine 000: Avg prompt throughput: 3588.2 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 2 reqs, Waiting: 3 reqs, GPU KV cache usage: 21.9%, Prefix cache hit rate: 7.1%
+(APIServer pid=1573) [sched] 04:14:34 finish task=1653 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     776     9  FULL
+(APIServer pid=1573) [sched] 04:14:36 finish task=1658 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     768    11
+(APIServer pid=1573) [sched] 04:14:37 finish task=1667 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2     761    10
+(APIServer pid=1573) [sched] 04:14:38 finish task=1672 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     757     8
+(APIServer pid=1573) INFO:     127.0.0.1:50064 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:14:39 finish task=1679 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     751     8  FULL
+(APIServer pid=1573) [sched] 04:14:40 finish task=1683 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     746     9
+(APIServer pid=1573) [sched] 04:14:42 finish task=1690 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     737    10
+(APIServer pid=1573) [sched] 04:14:43 start task=1708 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     729    11
+(APIServer pid=1573) INFO 11-02 04:14:44 [loggers.py:248] Engine 000: Avg prompt throughput: 3768.7 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 2 reqs, Waiting: 6 reqs, GPU KV cache usage: 13.7%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:14:44 finish task=1702 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     724    11
+(APIServer pid=1573) [sched] 04:14:45 finish task=1710 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     717    10
+(APIServer pid=1573) [sched] 04:14:47 finish task=1719 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     709    10
+(APIServer pid=1573) [sched] 04:14:48 finish task=1725 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     702    11
+(APIServer pid=1573) [sched] 04:14:49 finish task=1731 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     696    11
+(APIServer pid=1573) [sched] 04:14:51 finish task=1739 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     690     9
+(APIServer pid=1573) [sched] 04:14:52 finish task=1744 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     684     9
+(APIServer pid=1573) [sched] 04:14:53 finish task=1751 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     679     8
+(APIServer pid=1573) INFO 11-02 04:14:54 [loggers.py:248] Engine 000: Avg prompt throughput: 3545.2 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 2 reqs, Waiting: 3 reqs, GPU KV cache usage: 19.1%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:14:54 finish task=1756 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     672     9
+(APIServer pid=1573) [sched] 04:14:55 finish task=1762 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     667     8
+(APIServer pid=1573) [sched] 04:14:56 finish task=1766 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     663     8
+(APIServer pid=1573) [sched] 04:14:58 finish task=1773 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     655     9
+(APIServer pid=1573) [sched] 04:14:59 finish task=1778 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     650     9
+(APIServer pid=1573) [sched] 04:15:00 finish task=1785 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     642    10
+(APIServer pid=1573) [sched] 04:15:01 finish task=1790 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     636    11
+(APIServer pid=1573) [sched] 04:15:02 finish task=1797 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     630    10
+(APIServer pid=1573) [sched] 04:15:03 start task=1814 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.2/1.2     623    12  FULL
+(APIServer pid=1573) INFO 11-02 04:15:04 [loggers.py:248] Engine 000: Avg prompt throughput: 3815.7 tokens/s, Avg generation throughput: 31.0 tokens/s, Running: 2 reqs, Waiting: 6 reqs, GPU KV cache usage: 16.7%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:15:04 finish task=1809 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     618    10
+(APIServer pid=1573) [sched] 04:15:06 finish task=1815 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     613     9
+(APIServer pid=1573) [sched] 04:15:07 finish task=1821 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     606    10
+(APIServer pid=1573) [sched] 04:15:08 finish task=1826 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     600    11
+(APIServer pid=1573) [sched] 04:15:09 finish task=1833 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     592    12
+(APIServer pid=1573) [sched] 04:15:10 finish task=1839 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     585    13
+(APIServer pid=1573) [sched] 04:15:11 finish task=1846 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     580    11
+(APIServer pid=1573) [sched] 04:15:12 finish task=1853 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     574    10
+(APIServer pid=1573) [sched] 04:15:13 finish task=1858 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     569    10
+(APIServer pid=1573) INFO 11-02 04:15:14 [loggers.py:248] Engine 000: Avg prompt throughput: 3754.1 tokens/s, Avg generation throughput: 34.0 tokens/s, Running: 3 reqs, Waiting: 5 reqs, GPU KV cache usage: 25.1%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:15:14 finish task=1865 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     562    10
+(APIServer pid=1573) [sched] 04:15:15 finish task=1870 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     558     9
+(APIServer pid=1573) [sched] 04:15:17 finish task=1877 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     551     9
+(APIServer pid=1573) [sched] 04:15:18 finish task=1882 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     546     9
+(APIServer pid=1573) [sched] 04:15:19 finish task=1889 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     539     9
+(APIServer pid=1573) [sched] 04:15:20 finish task=1894 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     535     8
+(APIServer pid=1573) [sched] 04:15:21 finish task=1900 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     529     9
+(APIServer pid=1573) [sched] 04:15:22 finish task=1906 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     521    10
+(APIServer pid=1573) [sched] 04:15:24 finish task=1913 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     512    12
+(APIServer pid=1573) INFO 11-02 04:15:24 [loggers.py:248] Engine 000: Avg prompt throughput: 3808.0 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 3 reqs, Waiting: 7 reqs, GPU KV cache usage: 19.3%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:15:25 finish task=1919 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     507    11
+(APIServer pid=1573) [sched] 04:15:26 finish task=1926 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     501    10
+(APIServer pid=1573) [sched] 04:15:27 finish task=1931 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     497     9
+(APIServer pid=1573) [sched] 04:15:28 finish task=1937 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     491     9
+(APIServer pid=1573) [sched] 04:15:29 finish task=1942 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     485    10
+(APIServer pid=1573) [sched] 04:15:30 finish task=1949 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     478    10
+(APIServer pid=1573) [sched] 04:15:31 finish task=1955 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     474     8
+(APIServer pid=1573) [sched] 04:15:33 finish task=1961 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     467     9
+(APIServer pid=1573) INFO:     127.0.0.1:39484 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:15:34 finish task=1966 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     462     9
+(APIServer pid=1573) INFO 11-02 04:15:34 [loggers.py:248] Engine 000: Avg prompt throughput: 3681.5 tokens/s, Avg generation throughput: 32.8 tokens/s, Running: 3 reqs, Waiting: 6 reqs, GPU KV cache usage: 24.1%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:15:35 finish task=1971 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     457     9
+(APIServer pid=1573) [sched] 04:15:36 finish task=1978 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     449    10
+(APIServer pid=1573) [sched] 04:15:37 finish task=1985 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     439    13  FULL
+(APIServer pid=1573) [sched] 04:15:38 finish task=1991 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     432    14  FULL
+(APIServer pid=1573) [sched] 04:15:39 finish task=1998 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     426    13  FULL
+(APIServer pid=1573) [sched] 04:15:40 finish task=2006 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     419    12
+(APIServer pid=1573) [sched] 04:15:41 finish task=2013 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     411    13
+(APIServer pid=1573) [sched] 04:15:42 start task=2034 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.2/1.2     403    14  FULL
+(APIServer pid=1573) [sched] 04:15:44 finish task=2026 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     399    12  FULL
+(APIServer pid=1573) INFO 11-02 04:15:44 [loggers.py:248] Engine 000: Avg prompt throughput: 3606.8 tokens/s, Avg generation throughput: 36.0 tokens/s, Running: 3 reqs, Waiting: 9 reqs, GPU KV cache usage: 16.1%, Prefix cache hit rate: 7.0%
+(APIServer pid=1573) [sched] 04:15:45 finish task=2033 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     393    11
+(APIServer pid=1573) [sched] 04:15:46 finish task=2039 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     386    12
+(APIServer pid=1573) [sched] 04:15:47 finish task=2046 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     378    13  FULL
+(APIServer pid=1573) [sched] 04:15:48 finish task=2053 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     372    12  FULL
+(APIServer pid=1573) [sched] 04:15:49 finish task=2059 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     366    12  FULL
+(APIServer pid=1573) [sched] 04:15:50 finish task=2066 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     359    12  FULL
+(APIServer pid=1573) [sched] 04:15:51 finish task=2073 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     354    10
+(APIServer pid=1573) [sched] 04:15:52 finish task=2078 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     349    10
+(APIServer pid=1573) [sched] 04:15:53 finish task=2085 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     340    12
+(APIServer pid=1573) INFO 11-02 04:15:54 [loggers.py:248] Engine 000: Avg prompt throughput: 3710.8 tokens/s, Avg generation throughput: 35.6 tokens/s, Running: 4 reqs, Waiting: 9 reqs, GPU KV cache usage: 32.7%, Prefix cache hit rate: 7.1%
+(APIServer pid=1573) [sched] 04:15:54 finish task=2091 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     333    13  FULL
+(APIServer pid=1573) [sched] 04:15:56 finish task=2098 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     326    13  FULL
+(APIServer pid=1573) [sched] 04:15:57 finish task=2106 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     318    13
+(APIServer pid=1573) [sched] 04:15:58 finish task=2113 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     311    13
+(APIServer pid=1573) [sched] 04:15:59 finish task=2121 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     304    12
+(APIServer pid=1573) [sched] 04:16:00 finish task=2127 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     298    12
+(APIServer pid=1573) [sched] 04:16:01 finish task=2134 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     290    13
+(APIServer pid=1573) [sched] 04:16:02 finish task=2142 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     283    12
+(APIServer pid=1573) [sched] 04:16:03 finish task=2149 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     277    11
+(APIServer pid=1573) INFO 11-02 04:16:04 [loggers.py:248] Engine 000: Avg prompt throughput: 3578.3 tokens/s, Avg generation throughput: 37.6 tokens/s, Running: 4 reqs, Waiting: 7 reqs, GPU KV cache usage: 30.1%, Prefix cache hit rate: 7.1%
+(APIServer pid=1573) [sched] 04:16:04 finish task=2154 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     272    11
+(APIServer pid=1573) [sched] 04:16:05 finish task=2161 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     265    11
+(APIServer pid=1573) [sched] 04:16:07 finish task=2166 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     261    10
+(APIServer pid=1573) [sched] 04:16:08 finish task=2173 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     254    10
+(APIServer pid=1573) [sched] 04:16:09 finish task=2178 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     249    10
+(APIServer pid=1573) [sched] 04:16:10 finish task=2185 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     240    12
+(APIServer pid=1573) INFO:     127.0.0.1:44274 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:16:11 finish task=2191 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     232    14  FULL
+(APIServer pid=1573) [sched] 04:16:12 finish task=2198 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     227    12
+(APIServer pid=1573) [sched] 04:16:13 finish task=2205 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     221    11
+(APIServer pid=1573) INFO 11-02 04:16:14 [loggers.py:248] Engine 000: Avg prompt throughput: 3517.8 tokens/s, Avg generation throughput: 35.2 tokens/s, Running: 2 reqs, Waiting: 7 reqs, GPU KV cache usage: 15.3%, Prefix cache hit rate: 7.2%
+(APIServer pid=1573) [sched] 04:16:14 finish task=2210 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     216    11
+(APIServer pid=1573) [sched] 04:16:15 finish task=2217 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     209    11
+(APIServer pid=1573) [sched] 04:16:16 finish task=2224 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     201    13
+(APIServer pid=1573) [sched] 04:16:17 finish task=2230 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     196    11
+(APIServer pid=1573) [sched] 04:16:18 finish task=2237 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     190    10
+(APIServer pid=1573) [sched] 04:16:19 finish task=2242 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     184    11  FULL
+(APIServer pid=1573) [sched] 04:16:21 finish task=2249 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     176    12
+(APIServer pid=1573) [sched] 04:16:22 finish task=2255 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     170    12  FULL
+(APIServer pid=1573) [sched] 04:16:23 finish task=2262 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     165    10
+(APIServer pid=1573) INFO 11-02 04:16:24 [loggers.py:248] Engine 000: Avg prompt throughput: 3679.2 tokens/s, Avg generation throughput: 35.6 tokens/s, Running: 3 reqs, Waiting: 8 reqs, GPU KV cache usage: 26.1%, Prefix cache hit rate: 7.2%
+(APIServer pid=1573) [sched] 04:16:24 finish task=2269 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     157    11
+(APIServer pid=1573) [sched] 04:16:25 finish task=2275 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     150    12
+(APIServer pid=1573) [sched] 04:16:26 finish task=2282 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     143    12
+(APIServer pid=1573) [sched] 04:16:27 finish task=2289 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2     136    12
+(APIServer pid=1573) [sched] 04:16:28 finish task=2296 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     130    12  FULL
+(APIServer pid=1573) [sched] 04:16:30 finish task=2302 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     124    11
+(APIServer pid=1573) [sched] 04:16:31 finish task=2309 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     117    11  FULL
+(APIServer pid=1573) [sched] 04:16:32 finish task=2314 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2     111    12  FULL
+(APIServer pid=1573) [sched] 04:16:33 finish task=2321 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2     103    13
+(APIServer pid=1573) INFO 11-02 04:16:34 [loggers.py:248] Engine 000: Avg prompt throughput: 3621.2 tokens/s, Avg generation throughput: 36.0 tokens/s, Running: 3 reqs, Waiting: 10 reqs, GPU KV cache usage: 24.3%, Prefix cache hit rate: 7.2%
+(APIServer pid=1573) [sched] 04:16:34 finish task=2328 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      98    12
+(APIServer pid=1573) [sched] 04:16:35 finish task=2334 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      92    11
+(APIServer pid=1573) [sched] 04:16:36 finish task=2341 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      85    11
+(APIServer pid=1573) [sched] 04:16:37 finish task=2346 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      81    10
+(APIServer pid=1573) [sched] 04:16:38 finish task=2353 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      74    10  FULL
+(APIServer pid=1573) [sched] 04:16:39 finish task=2358 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      68    11
+(APIServer pid=1573) [sched] 04:16:40 finish task=2365 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      61    11
+(APIServer pid=1573) [sched] 04:16:41 finish task=2372 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      55    11  FULL
+(APIServer pid=1573) [sched] 04:16:42 finish task=2377 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      50    10
+(APIServer pid=1573) [sched] 04:16:43 finish task=2382 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      44    11
+(APIServer pid=1573) INFO 11-02 04:16:44 [loggers.py:248] Engine 000: Avg prompt throughput: 3651.9 tokens/s, Avg generation throughput: 34.0 tokens/s, Running: 2 reqs, Waiting: 7 reqs, GPU KV cache usage: 20.9%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) [sched] 04:16:44 finish task=2389 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.0/1.2      33    15
+(APIServer pid=1573) [sched] 04:16:46 finish task=2397 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      25    15  FULL
+(APIServer pid=1573) [sched] 04:16:47 finish task=2405 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      18    14  FULL
+(APIServer pid=1573) INFO:     127.0.0.1:45584 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) [sched] 04:16:48 finish task=2413 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2      11    13  FULL
+(APIServer pid=1573) [sched] 04:16:49 finish task=2420 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     1.1/1.2       5    13  FULL
+(APIServer pid=1573) [sched] 04:16:50 finish task=2426 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.9/1.2       0    11
+(APIServer pid=1573) [sched] 04:16:51 finish task=2433 stage=1
+(APIServer pid=1573) stage   used/cap GB  wait   run
+(APIServer pid=1573)     1     0.3/1.2       0     4
+(APIServer pid=1573) len(out)944
+(APIServer pid=1573) [QueryProcessor] QUERY_KV_STATS {"decode_time_seconds": 483.54377868573647, "decode_tokens": 6000, "elapsed_seconds": 179.14071786403656, "inference_time_seconds": 710.5610072293784, "kv_blocks_evicted": 0, "kv_eviction_metric_available": false, "llm_work_metrics_available": true, "preemptions": 0, "prefill_time_seconds": 227.01722854364198, "prefill_tokens_computed": 601930, "prefix_hit_fraction": 0.07385410736540858, "prefix_tokens_computed_on_miss": 601930, "prefix_tokens_queried": 649930, "prefix_tokens_reused": 48000, "prompt_tokens": 649930, "query_id": "query-15a9c583fc544c70a3712d9e2df5b60c", "scope": "process_delta"}
+(APIServer pid=1573) INFO:     127.0.0.1:37864 - "POST /v1/semantic/query HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO:     127.0.0.1:33760 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:16:54 [loggers.py:248] Engine 000: Avg prompt throughput: 2710.9 tokens/s, Avg generation throughput: 31.2 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:17:04 [loggers.py:248] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) === Semantic Execute Request ===
+(APIServer pid=1573) Query:
+(APIServer pid=1573) [{'op': 'sem_filter', 'args': {'prompt': 'This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.', 'execution': 'block', 'block': {'max_rows': 4, 'max_prompt_tokens': 3072, 'max_output_tokens': 256, 'concurrency': 2, 'queue_capacity': 2}}}]
+(APIServer pid=1573) data_path:
+(APIServer pid=1573) /workspace/medec/MEDEC-TrainingSet-1000.csv
+(APIServer pid=1573) ================================
+(APIServer pid=1573) query called
+(APIServer pid=1573) INFO 11-02 04:17:14 [loggers.py:248] Engine 000: Avg prompt throughput: 432.3 tokens/s, Avg generation throughput: 0.5 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 52.4%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:17:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1242.1 tokens/s, Avg generation throughput: 30.0 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 49.6%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:17:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1033.1 tokens/s, Avg generation throughput: 32.3 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 36.5%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:17:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1414.8 tokens/s, Avg generation throughput: 28.1 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 22.9%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO:     127.0.0.1:38274 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:17:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1446.1 tokens/s, Avg generation throughput: 28.7 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 22.3%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:18:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1127.0 tokens/s, Avg generation throughput: 29.0 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 51.6%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:18:14 [loggers.py:248] Engine 000: Avg prompt throughput: 1424.2 tokens/s, Avg generation throughput: 30.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 35.5%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO:     127.0.0.1:38034 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:18:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1379.8 tokens/s, Avg generation throughput: 28.6 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 60.6%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:18:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1303.8 tokens/s, Avg generation throughput: 29.6 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 43.2%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:18:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1436.6 tokens/s, Avg generation throughput: 28.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 58.6%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:18:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1345.6 tokens/s, Avg generation throughput: 29.3 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 66.7%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO:     127.0.0.1:56794 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:19:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1307.7 tokens/s, Avg generation throughput: 29.1 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 50.4%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:19:14 [loggers.py:248] Engine 000: Avg prompt throughput: 1292.7 tokens/s, Avg generation throughput: 29.6 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 50.4%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:19:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1317.1 tokens/s, Avg generation throughput: 29.4 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 60.4%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:19:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1432.4 tokens/s, Avg generation throughput: 28.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 63.9%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO:     127.0.0.1:55754 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:19:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1406.8 tokens/s, Avg generation throughput: 28.1 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 49.4%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:19:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1286.4 tokens/s, Avg generation throughput: 29.6 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 54.6%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:20:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1131.5 tokens/s, Avg generation throughput: 31.5 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 38.0%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO:     127.0.0.1:45836 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:20:14 [loggers.py:248] Engine 000: Avg prompt throughput: 1246.7 tokens/s, Avg generation throughput: 30.0 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 54.2%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:20:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1429.2 tokens/s, Avg generation throughput: 28.1 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 52.2%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:20:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1421.2 tokens/s, Avg generation throughput: 28.3 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 51.0%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:20:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1298.6 tokens/s, Avg generation throughput: 29.4 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 58.8%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO:     127.0.0.1:58546 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:20:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1421.1 tokens/s, Avg generation throughput: 28.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 69.3%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:21:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1329.5 tokens/s, Avg generation throughput: 29.0 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 53.8%, Prefix cache hit rate: 7.3%
+(APIServer pid=1573) INFO 11-02 04:21:14 [loggers.py:248] Engine 000: Avg prompt throughput: 989.2 tokens/s, Avg generation throughput: 32.6 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 46.4%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO:     127.0.0.1:43424 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:21:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1038.5 tokens/s, Avg generation throughput: 32.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 49.0%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:21:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1044.6 tokens/s, Avg generation throughput: 31.3 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 21.5%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:21:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1212.1 tokens/s, Avg generation throughput: 30.1 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 24.1%, Prefix cache hit rate: 7.4%
+(APIServer pid=1573) INFO 11-02 04:21:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1375.3 tokens/s, Avg generation throughput: 30.5 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 40.6%, Prefix cache hit rate: 7.5%
+(APIServer pid=1573) INFO:     127.0.0.1:59820 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:22:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1003.7 tokens/s, Avg generation throughput: 32.4 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 42.2%, Prefix cache hit rate: 7.5%
+(APIServer pid=1573) INFO 11-02 04:22:14 [loggers.py:248] Engine 000: Avg prompt throughput: 1066.8 tokens/s, Avg generation throughput: 32.0 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 46.0%, Prefix cache hit rate: 7.5%
+(APIServer pid=1573) INFO 11-02 04:22:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1317.3 tokens/s, Avg generation throughput: 28.8 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 49.0%, Prefix cache hit rate: 7.5%
+(APIServer pid=1573) INFO:     127.0.0.1:40168 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:22:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1035.9 tokens/s, Avg generation throughput: 32.2 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 49.0%, Prefix cache hit rate: 7.5%
+(APIServer pid=1573) INFO 11-02 04:22:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1053.6 tokens/s, Avg generation throughput: 31.9 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 38.2%, Prefix cache hit rate: 7.5%
+(APIServer pid=1573) INFO 11-02 04:22:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1231.3 tokens/s, Avg generation throughput: 30.1 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 42.8%, Prefix cache hit rate: 7.6%
+(APIServer pid=1573) INFO 11-02 04:23:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1162.7 tokens/s, Avg generation throughput: 31.1 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 45.8%, Prefix cache hit rate: 7.6%
+(APIServer pid=1573) INFO:     127.0.0.1:36040 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:23:14 [loggers.py:248] Engine 000: Avg prompt throughput: 1086.8 tokens/s, Avg generation throughput: 30.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 25.9%, Prefix cache hit rate: 7.6%
+(APIServer pid=1573) INFO 11-02 04:23:24 [loggers.py:248] Engine 000: Avg prompt throughput: 1298.4 tokens/s, Avg generation throughput: 30.4 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 24.5%, Prefix cache hit rate: 7.6%
+(APIServer pid=1573) INFO 11-02 04:23:34 [loggers.py:248] Engine 000: Avg prompt throughput: 1236.1 tokens/s, Avg generation throughput: 29.9 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 31.1%, Prefix cache hit rate: 7.6%
+(APIServer pid=1573) INFO 11-02 04:23:44 [loggers.py:248] Engine 000: Avg prompt throughput: 1203.4 tokens/s, Avg generation throughput: 30.0 tokens/s, Running: 1 reqs, Waiting: 0 reqs, GPU KV cache usage: 25.1%, Prefix cache hit rate: 7.6%
+(APIServer pid=1573) INFO:     127.0.0.1:42422 - "GET /metrics HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:23:54 [loggers.py:248] Engine 000: Avg prompt throughput: 1089.8 tokens/s, Avg generation throughput: 33.3 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 34.5%, Prefix cache hit rate: 7.7%
+(APIServer pid=1573) INFO 11-02 04:24:04 [loggers.py:248] Engine 000: Avg prompt throughput: 1009.2 tokens/s, Avg generation throughput: 32.6 tokens/s, Running: 2 reqs, Waiting: 0 reqs, GPU KV cache usage: 44.4%, Prefix cache hit rate: 7.7%
+(APIServer pid=1573) [QueryProcessor] QUERY_KV_STATS {"decode_time_seconds": 694.4754377597128, "decode_tokens": 12408, "elapsed_seconds": 414.67100131500047, "inference_time_seconds": 808.5107771939947, "kv_blocks_evicted": 0, "kv_eviction_metric_available": false, "llm_work_metrics_available": true, "preemptions": 0, "prefill_time_seconds": 114.03533943428192, "prefill_tokens_computed": 473858, "prefix_hit_fraction": 0.07841642388433577, "prefix_tokens_computed_on_miss": 473858, "prefix_tokens_queried": 514178, "prefix_tokens_reused": 40320, "prompt_tokens": 514178, "query_id": "query-2c7022722b8f458384b2c993ead02086", "scope": "process_delta"}
+(APIServer pid=1573) INFO:     127.0.0.1:52272 - "POST /v1/semantic/query HTTP/1.1" 200 OK
+(APIServer pid=1573) INFO 11-02 04:24:14 [loggers.py:248] Engine 000: Avg prompt throughput: 53.4 tokens/s, Avg generation throughput: 5.7 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.7%
+(APIServer pid=1573) INFO 11-02 04:24:24 [loggers.py:248] Engine 000: Avg prompt throughput: 0.0 tokens/s, Avg generation throughput: 0.0 tokens/s, Running: 0 reqs, Waiting: 0 reqs, GPU KV cache usage: 0.0%, Prefix cache hit rate: 7.7%

@@ -1,0 +1,28 @@
+{
+  "model": "Qwen/Qwen3-8B",
+  "dataset": "MEDEC-TrainingSet-1000.csv (1,000 rows)",
+  "hardware": "NVIDIA RTX 4000 Ada Generation, 20,475 MiB, compute capability 8.9",
+  "same_instance_for_compared_runs": true,
+  "vllm_version": "0.1.dev12397+ge6bbb233d.precompiled",
+  "server_config": {
+    "gpu_memory_utilization": 0.9,
+    "max_model_len": 4096,
+    "max_num_seqs": 4,
+    "attention_backend": "TRITON_ATTN",
+    "structured_outputs_backend": "xgrammar"
+  },
+  "nonblocked": {
+    "mode": "standard semantic pipeline; blocking=false; no block execution config",
+    "filter_calls": 1000,
+    "qwen3_no_think_control": "Appended /no_think to the filter instruction because the legacy SemFilter output limit is 8 tokens."
+  },
+  "blocked": {
+    "mode": "block filter execution",
+    "max_rows": 4,
+    "concurrency": 2,
+    "queue_capacity": 2,
+    "max_prompt_tokens": 3072,
+    "max_output_tokens": 256
+  },
+  "caveat": "Single sequential run per mode. The nonblocked instruction includes the Qwen3 /no_think control; the block run uses JSON-schema constrained output. Compare observed execution paths, not an isolated scheduler-only change."
+}

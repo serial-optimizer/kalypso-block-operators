@@ -1,0 +1,8 @@
+{
+  "status": "excluded from latency and accuracy comparison",
+  "model": "Qwen/Qwen3-8B",
+  "mode": "standard nonblocked SemFilter",
+  "cause": "Qwen3 defaulted to thinking mode while legacy SemFilter permits only 8 output tokens. Outputs terminated at finish_reason=length instead of producing TRUE/FALSE.",
+  "observed_truncated_requests": 238,
+  "action": "Cancelled the attempt, appended Qwen3 /no_think to the ordinary-path task instruction, verified a max_tokens=8 sample ended with finish_reason=stop, and reran the full dataset."
+}

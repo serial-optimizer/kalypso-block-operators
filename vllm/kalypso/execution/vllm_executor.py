@@ -1,31 +1,16 @@
 # execution/vllm_executor.py
 import json
-import time
 from fastapi import Request
 from vllm.entrypoints.openai.protocol import CompletionRequest, ChatCompletionRequest
-from vllm.entrypoints.openai.api_server import create_completion, create_chat_completion
+from vllm.kalypso.blocks.config import MAX_SUPPORTED_OUTPUT_TOKENS
+from vllm.kalypso.blocks.errors import BlockExecutionError
 from vllm.kalypso.pin_registry import PinnedRequestRegistry
 
-from . import query_stats
 from .executor import LLMExecutor, CompletionResult
 
 
-def _usage_fields(data):
-    """Token counts from an OpenAI-style reply's `usage`, as CompletionResult
-    keyword arguments (BLOCK_OPERATORS.md §9).
-
-    `prompt_tokens_details.cached_tokens` is the part of the prompt vLLM's
-    prefix cache served. vLLM only fills `prompt_tokens_details` when the
-    server runs with --enable-prompt-tokens-details; otherwise it is null and
-    cached_tokens stays None (unknown), not 0.
-    """
-    usage = data.get("usage") or {}
-    details = usage.get("prompt_tokens_details") or {}
-    return {
-        "prompt_tokens": usage.get("prompt_tokens"),
-        "cached_tokens": details.get("cached_tokens"),
-        "completion_tokens": usage.get("completion_tokens"),
-    }
+class ClientDisconnectedError(RuntimeError):
+    """The semantic query's HTTP client disconnected, so vLLM cancelled the call."""
 
 
 class VLLMExecutor(LLMExecutor):
@@ -45,23 +30,8 @@ class VLLMExecutor(LLMExecutor):
     def __init__(self, model: str):
         self.model = model
 
-    def _build_chat_request(
-        self,
-        message,
-        max_tokens,
-        pin,
-        priority,
-        structured_outputs=None,
-        sampling_overrides=None,
-    ):
-        # The arguments are collected in a dict so a caller can replace the
-        # sampling defaults (sampling_overrides, e.g. the block filter turns
-        # the penalties off) and constrain the output (structured_outputs,
-        # e.g. {"json": schema}; pydantic turns the dict into vLLM's
-        # StructuredOutputsParams, as it does for the same field over HTTP).
-        # Keep the vllm_xargs line below exactly as written:
-        # docker/kalypso/prepare.py rewrites it by string match for vLLM 0.29.
-        request_args = dict(
+    def _build_chat_request(self, message, max_tokens, pin, priority):
+        return ChatCompletionRequest(
             model=self.model,
             messages=message,
             max_tokens=min(max_tokens, 16384),
@@ -72,12 +42,7 @@ class VLLMExecutor(LLMExecutor):
             repetition_penalty=1.3,
             priority=priority,
             vllm_xargs={"pinned": pin},
-            chat_template_kwargs={"enable_thinking": False},
         )
-        if structured_outputs is not None:
-            request_args["structured_outputs"] = structured_outputs
-        request_args.update(sampling_overrides or {})
-        return ChatCompletionRequest(**request_args)
 
 
     def _build_request(self, prompt, max_tokens, pin, priority):
@@ -94,47 +59,52 @@ class VLLMExecutor(LLMExecutor):
             vllm_xargs={"pinned": pin},
         )
 
+    def _build_token_request(
+        self,
+        prompt_token_ids: tuple[int, ...],
+        output_regex: str,
+        max_tokens: int,
+        priority: int,
+    ) -> CompletionRequest:
+        if not prompt_token_ids:
+            raise ValueError("token-ID completion requires a nonempty prompt")
+        if any(type(token_id) is not int or token_id < 0 for token_id in prompt_token_ids):
+            raise ValueError("prompt_token_ids must contain nonnegative integers")
+        if type(max_tokens) is not int or not 0 < max_tokens <= MAX_SUPPORTED_OUTPUT_TOKENS:
+            raise ValueError(
+                f"max_tokens must be between 1 and {MAX_SUPPORTED_OUTPUT_TOKENS}"
+            )
+        return CompletionRequest(
+            model=self.model,
+            prompt=list(prompt_token_ids),
+            max_tokens=max_tokens,
+            temperature=0.0,
+            seed=42,
+            top_p=1.0,
+            add_special_tokens=False,
+            frequency_penalty=0.0,
+            repetition_penalty=1.0,
+            priority=priority,
+            structured_outputs={"regex": output_regex},
+            vllm_xargs={"pinned": False},
+        )
+
     async def execute(
         self,
         raw_request: Request,
         prompt,
         max_tokens: int,
         pin: bool = False,
-        priority: int = 0,
-        structured_outputs: dict | None = None,
-        sampling_overrides: dict | None = None,
+        priority: int = 0
     ) -> CompletionResult:
         llm_func = self.complete if type(prompt) is str else self.chatcomplete
-        # structured_outputs / sampling_overrides are only implemented for
-        # chat prompts; they're passed only when set, so existing callers
-        # (and string prompts) go through exactly as before.
-        extra = {}
-        if structured_outputs is not None:
-            extra["structured_outputs"] = structured_outputs
-        if sampling_overrides:
-            extra["sampling_overrides"] = sampling_overrides
-        # Every operator's LLM calls go through here, so this is where each
-        # call is measured: its duration and token counts, recorded under the
-        # operator and query running in this asyncio task
-        # (execution/query_stats.py; BLOCK_OPERATORS.md
-        #  §9). Outside a query (no
-        # QueryStats in the context) nothing is recorded. A call that raises
-        # isn't recorded; the error fails the query anyway.
-        started = time.monotonic()
-        result = await llm_func(
+        return await llm_func(
             raw_request=raw_request,
             prompt=prompt,
             max_tokens=max_tokens,
             pin=pin,
             priority=priority,
-            **extra,
         )
-        stats = query_stats.current_query()
-        if stats is not None:
-            stats.record_call(
-                query_stats.current_op_label(), started, time.monotonic(), result
-            )
-        return result
 
 
     async def chatcomplete(
@@ -143,18 +113,12 @@ class VLLMExecutor(LLMExecutor):
         prompt,
         max_tokens: int,
         pin: bool = False,
-        priority: int = 0,
-        structured_outputs: dict | None = None,
-        sampling_overrides: dict | None = None,
+        priority: int = 0
     ) -> CompletionResult:
-        req = self._build_chat_request(
-            prompt,
-            max_tokens,
-            pin,
-            priority,
-            structured_outputs=structured_outputs,
-            sampling_overrides=sampling_overrides,
-        )
+        # Import lazily to avoid a cycle while api_server imports Kalypso.
+        from vllm.entrypoints.openai.api_server import create_chat_completion
+
+        req = self._build_chat_request(prompt, max_tokens, pin, priority)
         prompt_items = len(prompt) if isinstance(prompt, list) else 1
         self._log(
             "[vllm-exec] "
@@ -174,6 +138,9 @@ class VLLMExecutor(LLMExecutor):
             f"returned kind=chat "
             f"response_type={type(gen).__name__}"
         )
+        if gen is None:
+            # with_cancellation returns None once raw_request is disconnected.
+            raise ClientDisconnectedError("client disconnected; LLM call cancelled")
 
         raw = gen.body.decode("utf-8")
         data = json.loads(raw)
@@ -195,8 +162,7 @@ class VLLMExecutor(LLMExecutor):
         return CompletionResult(
             text=data['choices'][0]['message']['content'],
             request_id=request_id,
-            finish_reason=data["choices"][0].get("finish_reason", ""),
-            **_usage_fields(data),
+            finish_reason=data["choices"][0].get("finish_reason", "")
         )
 
 
@@ -209,6 +175,9 @@ class VLLMExecutor(LLMExecutor):
         pin: bool = False,
         priority: int = 0
     ) -> CompletionResult:
+        # Import lazily to avoid a cycle while api_server imports Kalypso.
+        from vllm.entrypoints.openai.api_server import create_completion
+
         req = self._build_request(prompt, max_tokens, pin, priority)
         prompt_len = len(prompt) if isinstance(prompt, str) else 1
         self._log(
@@ -229,6 +198,9 @@ class VLLMExecutor(LLMExecutor):
             f"returned kind=completion "
             f"response_type={type(gen).__name__}"
         )
+        if gen is None:
+            # with_cancellation returns None once raw_request is disconnected.
+            raise ClientDisconnectedError("client disconnected; LLM call cancelled")
 
         raw = gen.body.decode("utf-8")
         data = json.loads(raw)
@@ -251,8 +223,56 @@ class VLLMExecutor(LLMExecutor):
             text=data["choices"][0]["text"],
             request_id=request_id,
             finish_reason=data["choices"][0].get("finish_reason", ""),
-            **_usage_fields(data),
         )
+
+    async def complete_tokens(
+        self,
+        raw_request: Request,
+        prompt_token_ids: tuple[int, ...],
+        output_regex: str,
+        max_tokens: int,
+        priority: int = 0,
+    ) -> CompletionResult:
+        """Submit exact prepared IDs with neutral decoding and regex constraints."""
+        from vllm.entrypoints.openai.api_server import create_completion
+
+        req = self._build_token_request(
+            prompt_token_ids, output_regex, max_tokens, priority
+        )
+        self._log(
+            "[vllm-exec] submit kind=structured-token-completion "
+            f"prompt_tokens={len(prompt_token_ids)} max_tokens={max_tokens} "
+            f"priority={priority}"
+        )
+        gen = await create_completion(request=req, raw_request=raw_request)
+        if gen is None:
+            raise ClientDisconnectedError("client disconnected; LLM call cancelled")
+
+        status_code = getattr(gen, "status_code", 200)
+        try:
+            data = json.loads(gen.body.decode("utf-8"))
+        except (AttributeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise BlockExecutionError(
+                "structured completion returned an unreadable response",
+                status_code=status_code,
+            ) from exc
+        if status_code >= 400 or "error" in data:
+            raise BlockExecutionError(
+                "structured completion request failed",
+                status_code=status_code,
+            )
+        try:
+            choice = data["choices"][0]
+            request_id = data["id"]
+            text = choice["text"]
+            finish_reason = choice.get("finish_reason")
+            usage = data.get("usage")
+        except (KeyError, IndexError, TypeError) as exc:
+            raise BlockExecutionError(
+                "structured completion response is missing its result",
+                status_code=status_code,
+            ) from exc
+        return CompletionResult(text, request_id, finish_reason, usage=usage)
 
     async def unpin(self, raw_request: Request, request_id: str):
         engine = raw_request.app.state.engine_client

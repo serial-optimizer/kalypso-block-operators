@@ -57,6 +57,12 @@ class FilterBlockResult:
     usage: dict[str, Any] | None = None
 
 
+@dataclass(frozen=True)
+class MapValue:
+    row_id: str
+    value: str
+
+
 def source_row(row_id: str, messages: tuple[RowMessage, ...], *, right_data=()) -> BlockRow:
     """Validate and freeze one supported source snapshot."""
     if right_data:

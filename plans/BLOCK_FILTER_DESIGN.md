@@ -356,3 +356,32 @@ The milestone is complete when a block filter and a chain of block filters execu
 The reusable pieces are block identity/selection, preparation, strict validation, token admission, bounded handoffs, lifecycle supervision, and query-local instrumentation. Block map can add row-value transformation; block join can add two-input tile preparation and lazy multi-output fanout.
 
 Before those operators are integrated, separately design mixed tuple/block adapters, pin ownership, join lineage and candidate domains, and any occupancy-driven resizing. Full source streaming and concurrent query-scoped memory management remain explicit follow-ups. No assumption in this first filter implementation should require a block result to contain only one tuple or to contain the entire shared transcript in each row.
+
+## 16. Implementation record: behavior and decisions
+
+This section records the implementation that followed the design above, including protocol changes and measured behavior. The design sections remain the source of the intended contracts; this record describes the code that was implemented and the choices made while validating it.
+
+### Request and response path
+
+1. The block execution adapter snapshots source contexts and assigns query-local IDs (`r0`, `r1`, …). IDs identify source rows, so equal row contents or repeated original tuple indices remain distinct. Original contexts are retained by ID for final result adaptation.
+2. Source rows are packed into configured `max_rows` batches. Later stages preserve envelope lineage and split selections to fit their own limits. Empty selections pass through without a model request; final partial batches are evaluated.
+3. The filter prompt contains the predicate and active rows. Row data is JSON-encoded with Unicode preserved and compact separators, so JSON is retained as an input serialization format. The prompt tells the model to evaluate rows independently and treats row contents as untrusted data.
+4. Each request is rendered once with the serving tokenizer and chat template. The resulting token IDs are used both for prompt-size admission and the actual completion request. The configured output allowance is reserved against the served context limit; the estimated KV reservation includes prompt and output tokens.
+5. The response is a plain ordered list of lines, one per submitted ID: `r0: TRUE` or `r0: FALSE`. The executor sends a per-request XGrammar regex through vLLM `structured_outputs`; the regex escapes the specific row IDs and requires their exact input order. This replaced the earlier JSON-output format. Keeping row IDs makes malformed or misassociated decisions diagnosable, while the line format avoids JSON punctuation and fields in every generated decision.
+6. The parser independently checks `finish_reason == "stop"`, line count, exact ID order, and verdict spelling. It rejects the whole block on any mismatch or extra/missing line; no partial decisions are published. `negate` is applied once after parsing. The selected row positions then flow to the next stage or the final context adapter.
+
+### Execution, resource, and error handling
+
+- A nonempty block uses one model completion request. Blocks within one query execute concurrently according to the filter configuration; bounded per-stage queues provide backpressure. Filter chains pass completed selections downstream while other blocks can still be running.
+- Prompt preparation and admission use the effective served tokenizer, chat template, context limit, and KV estimate rather than guessing from a model name. An optional memory-manager reservation is held for the active request and released in cleanup. Preparation, malformed output, and serving failures surface as errors instead of silently changing filter results.
+- Empty input and empty selections require no completion. A result is only published after its full response validates. Source identity and row-local decision history are preserved through the pipeline.
+- The serving adapter routes the prepared token IDs and request-specific regex to vLLM. This keeps the constrained format tied to the exact IDs in that block, including blocks with different sizes or tail rows.
+- Block planning is dispatched from the semantic query path for supported block-filter plans; existing tuple-filter handling remains available. Mixed or unsupported plan shapes are rejected before model invocation. Query execution uses the shared processor/memory lifecycle described in the design.
+
+### Output-format decision and observed trade-offs
+
+Constrained JSON was considered first. We moved to ordered decision lines after duplicate row decisions appeared in a multirow block despite constrained decoding. The chosen regex makes duplicates, missing IDs, extra IDs, and reordered rows invalid by construction and by parser validation. JSON remains useful for safely delimiting arbitrary row content in the prompt; only the generated decision representation changed. The protocol still requires one line per row, so `max_rows` and the output-token allowance must leave enough generation budget for that block.
+
+The full MEDEC comparison using Llama 3.2 1B Instruct ran both modes on the same RTX 3060 host with vLLM `max_num_seqs=4`; block mode used four rows per request, concurrency four, and queue capacity four. It completed 251 block calls versus 1,000 per-row calls. Block mode measured 58.539 seconds and 17.08 rows/s, compared with 70.905 seconds and 14.10 rows/s for per-row mode. It used 497,221 prompt tokens and generated 5,044 tokens, compared with 647,144 and 7,224 for per-row mode. Accuracy was 46.4% for block mode and 57.4% for per-row mode on this run. The block run's observed peak engine concurrency was four versus three for per-row mode, so this is a close rather than exact execution-concurrency match. Each mode ran once; these results show a promising latency trade-off, not a stable performance estimate or a causal attribution to any single token/call reduction. Full data and caveats are in [the matched-concurrency report](../benchmark-results/llama3.2-1b-concurrency4/latency-accuracy-comparison.md).
+
+The implementation milestone focuses on semantic block filtering. Block map/join, mixed tuple/block plans, fully streaming source ingestion, and concurrent query-scoped memory management remain follow-up work as described in section 15.

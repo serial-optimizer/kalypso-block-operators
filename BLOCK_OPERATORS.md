@@ -1,0 +1,184 @@
+# Block operators in Kalypso
+
+This adds **block operators** to Kalypso: semantic filter, map and join that
+evaluate a block of rows in **one LLM call**, instead of one call per row, and
+that compose in Kalypso's pipelined executor. Without `block_size` on an
+operator, Kalypso runs exactly as before (same requests, same outputs).
+
+Code comments refer to the sections below as `BLOCK_OPERATORS.md §N`.
+
+## Quick start
+
+Block settings are per operator, in the query's `args`:
+
+```python
+ops = [
+    {"op": "sem_filter", "args": {"prompt": FILTER, "block_size": 8}},
+    {"op": "join", "args": {"instruction": JOIN, "right_table": RIGHT_DIR,
+                            "block_size": 10}},
+    {"op": "sem_map", "args": {"prompt": MAP, "block_size": 10,
+                               "answer_tokens_per_row": 64}},
+]
+```
+
+| Setting | Arguments |
+|---|---|
+| Kalypso as before | none |
+| Block filter | `block_size: k` (`answer_format: "select"` default, `"keys"` = M1 format) |
+| Block map | `block_size: k`, `answer_tokens_per_row: n` |
+| Block join (1 x j) | on the `join` op: `block_size: j` |
+| What happens after a block operator (§4) | `reform: "cost"` (default) / `"never"` / `"always"` / a threshold in [0, 1] |
+| Token cap on a block (§7) | `max_block_tokens: n` (default 90 % of `KALYPSO_MAX_MODEL_LEN`) |
+| Per-row baseline options (§11) | `strict_parse: true`, `layout: "condition_first"` |
+
+The benchmark clients expose these as environment variables:
+`MEDEC_BLOCK_SIZE`, `MEDEC_MAP_BLOCK_SIZE`, `MEDEC_REFORM`,
+`MEDEC_ANSWER_FORMAT`, `MEDEC_STRICT_PARSE`, `MEDEC_LAYOUT`
+(`vllm/kalypso/benchmark/client_medec_filter_map_map.py`) and
+`CNLI_FILTER_BLOCK_SIZE`, `CNLI_JOIN_BLOCK_SIZE`, `CNLI_MAP_BLOCK_SIZE`,
+`CNLI_REFORM`, `CNLI_MAX_BLOCK_TOKENS`, `CNLI_STRICT_PARSE`
+(`client_contract_nli_filter_join_map.py`).
+
+Every query response now has a `"stats"` field (§9). Start the server with
+`--enable-prompt-tokens-details` to get cached-token counts.
+
+## Where the code is
+
+| File | What |
+|---|---|
+| `vllm/kalypso/sem_ops/block_prompt.py` | prompts, continuation turns, reply parsers (§5, §8) |
+| `vllm/kalypso/sem_ops/block_base.py` | one block call, shared by all block operators |
+| `vllm/kalypso/sem_ops/filters.py` | `BlockSemFilter`, `BlockSemJoin` |
+| `vllm/kalypso/sem_ops/map.py` | `BlockSemMap` |
+| `vllm/kalypso/sem_ops/joins.py`, `context/context.py` | `parent_id` on join children |
+| `vllm/kalypso/controller/stage.py` | `BlockTask`, admission, `run_block` (§3, §6, §7) |
+| `vllm/kalypso/controller/strategy.py` | keep or split a block (§4) |
+| `vllm/kalypso/controller/plan.py` | `parse_ops` arguments, stage minimum |
+| `vllm/kalypso/execution/pipeline_execution.py` | routing rows after a block |
+| `vllm/kalypso/execution/query_stats.py` | per-query measurements (§9) |
+
+## §1 What was measured
+
+On a laptop-class GPU with Qwen3-4B (small inputs, one run each, so
+directions only):
+- **Filter and map blocks were slower than one row per call** when outputs
+  grow with the block: a block's answers decode one after another, while
+  per-row calls decode in parallel. The prefix cache already shares a long
+  instruction across per-row calls, so blocks save little prefill.
+- **A 1 x j block join followed by a continued block map was the fastest
+  ContractNLI setting**, about 28 % under per row, with 30 LLM calls
+  instead of 191 (10 contracts x 10 hypotheses).
+- **A k x j join** (several left rows per call) was slower and lost pairs;
+  1 x j with the left row first is the join layout used here.
+- **A block filter in front of a join** hurt: its prompt is not a prefix of
+  the join's prompt, so the join recomputes every left row.
+- The KV cache size changes results a lot (27 % on the per-row baseline);
+  report it with every number.
+
+## §3 Fixed blocks across operators
+
+A block forms at its first block operator and runs, in one scheduler task,
+the consecutive block operators of its stage. Each later operator
+**continues the block's conversation**: its prompt is the previous prompt,
+the previous answer, and a new turn naming only the live rows and repeating
+the full instruction and answer format. vLLM's prefix cache then serves the
+whole previous prompt. A block always splits at a per-row operator, a join
+fanout or the end of the stage. Row numbers are positions 1..k, fixed for the
+block's life.
+
+## §4 Keep or split: the strategy
+
+After each block operator, if the next one is also a block operator, the
+strategy decides whether the block goes on (fixed) or splits (its live rows
+are re-packed into new blocks at the next operator):
+- `never` keeps, `always` splits, a threshold θ keeps while live / k >= θ;
+- `cost` (default) compares the cost of keeping the dead rows (decode time
+  spent attending over their KV) with the cost of re-sending the live rows
+  (one prefill). Its constants come from a fit on one machine; tune them in
+  `CostRulePolicy`, or pass any object with `keep_block(info)`.
+Every decision is logged in the query stats with its reason and inputs.
+
+### §4a The strategy object
+
+`reform` is set per block operator and read after that operator, so a query
+can keep a block after the filter and split it after a map.
+`controller/strategy.py` holds the policies; `BlockInfo` is what they see.
+
+### §4b Cost-rule inputs and memory pressure
+
+- Dead tokens are each dead row's own tokens (a join candidate's text, not
+  its shared left row).
+- Re-form cost is the prefill of the prompt a re-formed block would actually
+  send.
+- A block splits for memory pressure only when other work at its stage is
+  waiting and failed admission, and the block's KV is mostly dead rows.
+  Kalypso's own reservation total is not used: it overstates vLLM's real use.
+- Rows from a join fanout are grouped by parent, and a block of them sends
+  the parent's history once (`BlockOpMixin.block_layout`).
+
+## §5 Prompt layout
+
+The first operator to touch a row or block puts its condition first; every
+later operator appends its turn at the end. This lets all blocks of an
+operator share the condition in the prefix cache, and every later operator
+reuse everything before it. After a join, the pair's history (left row first)
+comes first, as Kalypso builds join pairs.
+
+## §6 Reservation
+
+A block reserves its largest call (the last of its span) and holds it until
+it splits. With no pinning, that reservation is what keeps admission from
+crowding out the block's KV. The planner's stage minimum is computed from a
+sample block.
+
+## §7 Token cap
+
+Admission cuts a block, from the end, until its largest call fits
+`max_block_tokens`. A single row over the cap still runs alone.
+
+## §8 Formats and parsing
+
+- Filter: the numbers of the passing rows, then `DONE` (`NONE` + `DONE` for
+  none). Map: one `Row <n>: <answer>` line per live row, then `DONE`. Join:
+  the numbers of the matching candidates, then `DONE`.
+- Parsers accept only the IDs that were asked about. Without `DONE` an
+  unlisted row is unanswered, not false. A cut-off reply keeps what was
+  finished; a reply that ignored the format is distrusted.
+- Rows a filter or join rejected stay in the block's prompt as text (their
+  KV is already paid for) and are never asked about again.
+- Unanswered rows are re-asked alone once at the same operator, then dropped
+  and counted.
+
+## §9 Measurement
+
+`execution/query_stats.py` records every LLM call under the operator that
+made it, per query: calls, prompt / cached / computed / output tokens, and
+each operator's first start and last end (overlap = pipelining). Returned in
+the query response under `"stats"`, together with operator counters and the
+block decision log.
+
+## §11 Per-row baseline options
+
+The default per-row filter is unchanged. Opt-in options for comparisons:
+- `strict_parse`: the reply's first word (TRUE/FALSE) decides. By default a
+  row passes unless the reply contains "false" anywhere.
+- `layout: "condition_first"`: the first operator's condition before the row,
+  later operators appending, and the filter keeping its turn in the row's
+  history.
+
+## M1 decisions (the first block filter, kept for comparison)
+
+1. A block is a separate `BlockTask` with its own task id; the per-row path
+   is untouched.
+2. Blocks form at admission, from rows waiting at the same operator, in queue
+   order.
+3. A block's survivors continue as ordinary row tasks.
+4. A block reserves only its own calls; survivors reserve their per-row
+   operators when admitted again. A block that doesn't fit is force-launched
+   once nothing else runs.
+5. A row leaving a block looks exactly as after the per-row operator: same
+   history, one output entry.
+6. M1 format: one boolean per row ID as schema-constrained JSON
+   (`answer_format: "keys"`); no repetition penalties on block calls.
+7. A row without an answer is retried alone once, then dropped and counted.
+8. A partial block runs immediately rather than waiting to fill up.

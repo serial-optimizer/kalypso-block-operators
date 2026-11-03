@@ -363,18 +363,35 @@ failed request artifacts under
 `benchmark-results/contract-nli-block-join/` by default; override this with
 `CONTRACT_NLI_RESULTS_DIR`.
 
-For example, with the semantic API and both relation directories available on
-the server:
+The bundled sample has a contract whose rendered prompt is about 5,136 tokens.
+Serve with at least an 8,192-token context, then reserve 1,024 output tokens and
+allow up to 7,168 prompt tokens for filters. These limits fit within the model
+context (`7,168 + 1,024 = 8,192`). On a runtime image without `nvcc`, select
+Triton attention:
+
+```bash
+VLLM_ENABLE_V1_MULTIPROCESSING=0 vllm serve \
+  meta-llama/Llama-3.2-1B-Instruct \
+  --tensor-parallel-size 1 --gpu-memory-utilization 0.8 \
+  --enable-prefix-caching --max-model-len 8192 \
+  --attention-backend TRITON_ATTN --port 8003
+```
+
+With the semantic API and both relation directories available on the server,
+run the client:
 
 ```bash
 CONTRACT_NLI_WORKLOAD=filter_join_filter \
 CONTRACT_NLI_EXECUTION=block \
+CONTRACT_NLI_JOIN_MAX_PROMPT_TOKENS=7168 \
 CONTRACT_NLI_JOIN_MAX_LEFT_ROWS=2 \
 CONTRACT_NLI_JOIN_MAX_RIGHT_ROWS=4 \
 CONTRACT_NLI_JOIN_MAX_PAIRS=8 \
 CONTRACT_NLI_JOIN_MAX_OUTPUT_ROWS=4 \
 CONTRACT_NLI_JOIN_CONCURRENCY=2 \
 CONTRACT_NLI_JOIN_TILE_QUEUE_CAPACITY=2 \
+CONTRACT_NLI_FILTER_MAX_PROMPT_TOKENS=7168 \
+CONTRACT_NLI_FILTER_MAX_OUTPUT_TOKENS=1024 \
 CONTRACT_NLI_CONTRACT_DIR=/workspace/contract-nli/contracts \
 CONTRACT_NLI_HYPOTHESIS_DIR=/workspace/contract-nli/hypotheses \
 python vllm/kalypso/benchmark/client_contract_nli_block_join.py \

@@ -1,0 +1,95 @@
+{
+  "benchmark": "Contract NLI block join",
+  "started_at": "2026-11-03T00:02:08.161437+00:00",
+  "settings": {
+    "execution": "block",
+    "workload": "filter_join_filter",
+    "block_limits": {
+      "max_left_rows": 2,
+      "max_right_rows": 4,
+      "max_pairs": 8,
+      "max_output_rows": 4,
+      "max_prompt_tokens": 4096,
+      "max_output_tokens": 256,
+      "concurrency": 2,
+      "queue_capacity": 2,
+      "tile_queue_capacity": 2
+    },
+    "filter_limits": {
+      "max_rows": 4,
+      "max_prompt_tokens": 4096,
+      "max_output_tokens": 1024,
+      "concurrency": 2,
+      "queue_capacity": 2
+    },
+    "map_limits": {
+      "max_rows": 4,
+      "max_prompt_tokens": 4096,
+      "max_output_tokens": 2048,
+      "concurrency": 2,
+      "queue_capacity": 2
+    },
+    "contract_dir": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+    "hypothesis_dir": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/hypotheses"
+  },
+  "request": {
+    "data_path": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+    "blocking": false,
+    "ops": [
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 1024,
+            "concurrency": 2,
+            "queue_capacity": 2
+          }
+        }
+      },
+      {
+        "op": "join",
+        "args": {
+          "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+          "right_table": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/hypotheses",
+          "execution": "block",
+          "block": {
+            "max_left_rows": 2,
+            "max_right_rows": 4,
+            "max_pairs": 8,
+            "max_output_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 256,
+            "concurrency": 2,
+            "queue_capacity": 2,
+            "tile_queue_capacity": 2
+          }
+        }
+      },
+      {
+        "op": "sem_filter",
+        "args": {
+          "prompt": "Does the contract text provide explicit support for the matched hypothesis? Use both sides of the joined pair.",
+          "execution": "block",
+          "block": {
+            "max_rows": 4,
+            "max_prompt_tokens": 4096,
+            "max_output_tokens": 1024,
+            "concurrency": 2,
+            "queue_capacity": 2
+          }
+        }
+      }
+    ],
+    "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+  },
+  "failure": {
+    "exception": "HTTPError",
+    "status_code": 400,
+    "response_text": "{\"error\":{\"message\":\"Block sizing failed for row r4: rendered prompt has 5136 tokens; effective limit is 3072 (configured=4096, served_context=4096, output_reserved=1024)\",\"type\":\"Bad Request\",\"param\":null,\"code\":400}}",
+    "client_latency_seconds": 0.161
+  }
+}

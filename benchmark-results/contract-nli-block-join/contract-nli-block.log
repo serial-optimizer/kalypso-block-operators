@@ -1,0 +1,63 @@
+{
+  "data_path": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+  "blocking": false,
+  "ops": [
+    {
+      "op": "sem_filter",
+      "args": {
+        "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+        "execution": "block",
+        "block": {
+          "max_rows": 4,
+          "max_prompt_tokens": 4096,
+          "max_output_tokens": 1024,
+          "concurrency": 2,
+          "queue_capacity": 2
+        }
+      }
+    },
+    {
+      "op": "join",
+      "args": {
+        "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+        "right_table": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/hypotheses",
+        "execution": "block",
+        "block": {
+          "max_left_rows": 2,
+          "max_right_rows": 4,
+          "max_pairs": 8,
+          "max_output_rows": 4,
+          "max_prompt_tokens": 4096,
+          "max_output_tokens": 256,
+          "concurrency": 2,
+          "queue_capacity": 2,
+          "tile_queue_capacity": 2
+        }
+      }
+    },
+    {
+      "op": "sem_filter",
+      "args": {
+        "prompt": "Does the contract text provide explicit support for the matched hypothesis? Use both sides of the joined pair.",
+        "execution": "block",
+        "block": {
+          "max_rows": 4,
+          "max_prompt_tokens": 4096,
+          "max_output_tokens": 1024,
+          "concurrency": 2,
+          "queue_capacity": 2
+        }
+      }
+    }
+  ],
+  "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+}
+Saved failed attempt: /workspace/results/contract-nli-block-join/contract-nli-filter_join_filter-block-20261103T000208Z.json
+Traceback (most recent call last):
+  File "/workspace/kalypso/vllm/kalypso/benchmark/client_contract_nli_block_join.py", line 223, in <module>
+    main()
+  File "/workspace/kalypso/vllm/kalypso/benchmark/client_contract_nli_block_join.py", line 188, in main
+    response.raise_for_status()
+  File "/opt/conda/lib/python3.11/site-packages/requests/models.py", line 1026, in raise_for_status
+    raise HTTPError(http_error_msg, response=self)
+requests.exceptions.HTTPError: 400 Client Error: Bad Request for url: http://localhost:8003/v1/semantic/query

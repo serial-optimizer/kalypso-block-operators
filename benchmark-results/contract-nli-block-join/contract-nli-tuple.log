@@ -1,0 +1,36 @@
+{
+  "data_path": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+  "blocking": false,
+  "ops": [
+    {
+      "op": "sem_filter",
+      "args": {
+        "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?"
+      }
+    },
+    {
+      "op": "join",
+      "args": {
+        "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+        "right_table": "/workspace/kalypso/vllm/kalypso/benchmark/sample_data/contract-nli/hypotheses"
+      }
+    },
+    {
+      "op": "sem_filter",
+      "args": {
+        "prompt": "Does the contract text provide explicit support for the matched hypothesis? Use both sides of the joined pair."
+      }
+    }
+  ],
+  "model_name": "meta-llama/Llama-3.2-1B-Instruct"
+}
+{
+  "workload": "filter_join_filter",
+  "client_latency_seconds": 14.055,
+  "server_latency_seconds": 14.019,
+  "output_rows": 100,
+  "rows_with_join_event": 0,
+  "rows_with_map_event": 0,
+  "block_stats": null
+}
+Saved benchmark artifact: /workspace/results/contract-nli-block-join/contract-nli-filter_join_filter-tuple-20261103T000432Z.json

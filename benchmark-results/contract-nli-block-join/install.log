@@ -1,0 +1,270 @@
+Requirement already satisfied: pip in /opt/conda/lib/python3.11/site-packages (25.1.1)
+Collecting pip
+  Downloading pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+Requirement already satisfied: setuptools in /opt/conda/lib/python3.11/site-packages (79.0.1)
+Collecting setuptools
+  Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+Requirement already satisfied: wheel in /opt/conda/lib/python3.11/site-packages (0.45.1)
+Collecting wheel
+  Downloading wheel-0.48.0-py3-none-any.whl.metadata (2.3 kB)
+Requirement already satisfied: ninja in /opt/conda/lib/python3.11/site-packages (1.13.0)
+Collecting ninja
+  Downloading ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.4 kB)
+Requirement already satisfied: cmake in /opt/conda/lib/python3.11/site-packages (4.1.0)
+Collecting cmake
+  Downloading cmake-4.4.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (7.0 kB)
+Requirement already satisfied: packaging in /opt/conda/lib/python3.11/site-packages (25.0)
+Collecting packaging
+  Downloading packaging-26.3-py3-none-any.whl.metadata (3.5 kB)
+Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 20.6 MB/s eta 0:00:00
+Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 22.6 MB/s eta 0:00:00
+Downloading wheel-0.48.0-py3-none-any.whl (33 kB)
+Downloading ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (183 kB)
+Downloading cmake-4.4.4-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (30.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 30.2/30.2 MB 38.7 MB/s eta 0:00:00
+Downloading packaging-26.3-py3-none-any.whl (129 kB)
+Installing collected packages: setuptools, pip, packaging, ninja, cmake, wheel
+  Attempting uninstall: setuptools
+    Found existing installation: setuptools 79.0.1
+    Uninstalling setuptools-79.0.1:
+      Successfully uninstalled setuptools-79.0.1
+  Attempting uninstall: pip
+    Found existing installation: pip 25.1.1
+    Uninstalling pip-25.1.1:
+      Successfully uninstalled pip-25.1.1
+  Attempting uninstall: packaging
+    Found existing installation: packaging 25.0
+    Uninstalling packaging-25.0:
+      Successfully uninstalled packaging-25.0
+  Attempting uninstall: ninja
+    Found existing installation: ninja 1.13.0
+    Uninstalling ninja-1.13.0:
+      Successfully uninstalled ninja-1.13.0
+  Attempting uninstall: cmake
+    Found existing installation: cmake 4.1.0
+    Uninstalling cmake-4.1.0:
+      Successfully uninstalled cmake-4.1.0
+  Attempting uninstall: wheel
+    Found existing installation: wheel 0.45.1
+    Uninstalling wheel-0.45.1:
+      Successfully uninstalled wheel-0.45.1
+
+Successfully installed cmake-4.4.4 ninja-1.13.2 packaging-26.3 pip-26.3 setuptools-84.2.1 wheel-0.48.0
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+Using Python 3.11.14 environment at: /opt/conda
+Resolved 35 packages in 241ms
+Downloading setuptools (1.0MiB)
+ Downloading setuptools
+Prepared 4 packages in 139ms
+Uninstalled 1 package in 34ms
+Installed 4 packages in 18ms
+ + regex==2026.9.29
+ - setuptools==84.2.1
+ + setuptools==80.10.2
+ + setuptools-scm==10.3.4
+ + vcs-versioning==2.6.0
+Using Python 3.11.14 environment at: /opt/conda
+Resolved 157 packages in 1.16s
+Downloading tiktoken (1.2MiB)
+Downloading pydantic-core (2.1MiB)
+Downloading llguidance (2.9MiB)
+Downloading scipy (33.7MiB)
+Downloading opencv-python-headless (58.4MiB)
+Downloading tokenizers (3.1MiB)
+Downloading sentencepiece (1.3MiB)
+Downloading openai (2.3MiB)
+Downloading openai-harmony (2.8MiB)
+Downloading cryptography (4.5MiB)
+Downloading uvloop (3.8MiB)
+Downloading outlines-core (2.2MiB)
+Downloading pycountry (7.7MiB)
+Downloading aiohttp (1.8MiB)
+Downloading mistral-common (6.3MiB)
+Downloading hf-xet (4.1MiB)
+Downloading xgrammar (8.5MiB)
+Downloading transformers (11.4MiB)
+ Downloading tiktoken
+ Downloading sentencepiece
+ Downloading aiohttp
+ Downloading pydantic-core
+ Downloading outlines-core
+ Downloading openai
+ Downloading openai-harmony
+ Downloading llguidance
+ Downloading tokenizers
+ Downloading uvloop
+ Downloading hf-xet
+ Downloading cryptography
+ Downloading mistral-common
+ Downloading pycountry
+ Downloading xgrammar
+ Downloading transformers
+ Downloading scipy
+ Downloading opencv-python-headless
+Prepared 108 packages in 3.27s
+Uninstalled 2 packages in 5ms
+Installed 108 packages in 211ms
+ + agent-detector==2.0.0
+ + aiohappyeyeballs==2.7.1
+ + aiohttp==3.14.5
+ + aiosignal==1.4.0
+ + annotated-doc==0.0.5
+ + annotated-types==0.8.0
+ + anthropic==0.71.0
+ + anyio==4.16.0
+ + astor==0.8.1
+ + blake3==1.0.11
+ + cachetools==7.2.8
+ + cbor2==6.2.0.post2
+ + cloudpickle==3.1.2
+ + compressed-tensors==0.12.2
+ + cryptography==50.0.2
+ + depyf==0.20.0
+ + detect-installer==0.2.1
+ + dill==0.4.1
+ + diskcache==5.6.3
+ + docstring-parser==0.18.0
+ + einops==0.8.2
+ + email-validator==2.3.0
+ + fastapi==0.162.0
+ + fastapi-cli==0.0.32
+ + fastapi-cloud-cli==0.26.0
+ + fastar==0.12.0
+ + frozenlist==1.8.0
+ + gguf==0.19.0
+ + googleapis-common-protos==1.76.0
+ + h11==0.16.0
+ + hf-xet==1.8.0
+ + httpcore==1.0.9
+ + httpcore2==2.16.0
+ + httptools==0.9.0
+ + httpx==0.28.1
+ + httpx2==2.16.0
+ + huggingface-hub==0.36.2
+ - idna==3.10 (from file:///home/conda/feedstock_root/build_artifacts/idna_1733211830134/work)
+ + idna==3.20
+ + ijson==3.6.0
+ + interegular==0.3.3
+ + jiter==0.18.0
+ + jmespath==1.1.0
+ + lark==1.2.2
+ + llguidance==1.3.0
+ + lm-format-enforcer==0.11.3
+ + loguru==0.7.3
+ + markdown-it-py==4.2.0
+ + mcp==2.3.0
+ + mcp-types==2.3.0
+ + mdurl==0.1.2
+ + mistral-common==1.13.1
+ + model-hosting-container-standards==0.1.16
+ + msgspec==0.22.0
+ + multidict==7.2.1
+ + openai==3.42.1
+ + openai-harmony==0.0.8
+ + opencv-python-headless==5.0.0.93
+ + opentelemetry-api==1.45.2
+ + opentelemetry-exporter-http-transport==0.66b2
+ + opentelemetry-exporter-otlp-common==0.66b2
+ + opentelemetry-exporter-otlp-proto-common==1.45.2
+ + opentelemetry-exporter-otlp-proto-http==1.45.2
+ + opentelemetry-proto==1.45.2
+ + opentelemetry-sdk==1.45.2
+ + opentelemetry-semantic-conventions==0.66b2
+ + outlines-core==0.2.11
+ + partial-json-parser==0.2.1.1.post7
+ + prometheus-client==0.26.0
+ + prometheus-fastapi-instrumentator==8.1.0
+ + propcache==0.5.4
+ + protobuf==7.36.2
+ + py-cpuinfo==9.0.0
+ + pybase64==1.5.1
+ + pycountry==26.2.16
+ + pydantic==2.14.2
+ + pydantic-core==2.50.2
+ + pydantic-extra-types==2.11.1
+ + pydantic-settings==2.16.2
+ + pyjwt==2.15.1
+ + python-dotenv==1.2.4
+ + python-json-logger==4.2.0
+ + python-multipart==0.0.33
+ + pyzmq==27.2.0
+ + rich==15.0.0
+ + rich-toolkit==0.20.6
+ + rignore==0.8.1
+ + safetensors==0.8.0
+ + scipy==1.17.1
+ + sentencepiece==0.2.2
+ + sentry-sdk==2.73.0
+ + setproctitle==1.3.8
+ + shellingham==1.5.4
+ + sniffio==1.3.1
+ + sse-starlette==3.6.0
+ + starlette==1.10.0
+ + supervisor==4.3.0
+ + tiktoken==0.14.0
+ + tokenizers==0.22.2
+ + transformers==4.57.6
+ + typer==0.27.3
+ - typing-extensions==4.15.0 (from file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_typing_extensions_1756220668/work)
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.4
+ + uvicorn==0.54.0
+ + uvloop==0.23.0
+ + watchfiles==1.3.0
+ + websockets==17.4
+ + xgrammar==0.1.27
+ + yarl==1.25.1
+Using Python 3.11.14 environment at: /opt/conda
+Resolved 177 packages in 1m 06s
+   Building vllm @ file:///workspace/kalypso
+Downloading nvidia-cutlass-dsl-libs-core (1.6MiB)
+Downloading apache-tvm-ffi (3.2MiB)
+Downloading nvidia-cudnn-frontend (11.1MiB)
+Downloading numba (3.7MiB)
+Downloading llvmlite (40.4MiB)
+Downloading ray (75.1MiB)
+Downloading nvidia-cutlass-dsl-libs-cu12 (87.5MiB)
+Downloading numpy (16.0MiB)
+Downloading flashinfer-python (6.7MiB)
+Downloading nvidia-cutlass-dsl-libs-base (2.9MiB)
+Downloading nvidia-cutlass-dsl-libs-cu13 (87.7MiB)
+Downloading cupy-cuda12x (130.3MiB)
+Downloading cuda-bindings (6.8MiB)
+ Downloading nvidia-cutlass-dsl-libs-core
+ Downloading nvidia-cutlass-dsl-libs-base
+ Downloading apache-tvm-ffi
+ Downloading numba
+ Downloading flashinfer-python
+ Downloading cuda-bindings
+ Downloading nvidia-cudnn-frontend
+ Downloading numpy
+ Downloading llvmlite
+ Downloading ray
+ Downloading nvidia-cutlass-dsl-libs-cu12
+ Downloading nvidia-cutlass-dsl-libs-cu13
+ Downloading cupy-cuda12x
+      Built vllm @ file:///workspace/kalypso
+Prepared 18 packages in 4m 10s
+Uninstalled 1 package in 62ms
+Installed 18 packages in 105ms
+ + apache-tvm-ffi==0.1.15.post2
+ + cuda-bindings==13.4.4
+ + cuda-pathfinder==1.8.5
+ + cupy-cuda12x==14.2.0
+ + flashinfer-python==0.5.3
+ + llvmlite==0.44.0
+ + numba==0.61.2
+ - numpy==2.3.3 (from file:///home/conda/feedstock_root/build_artifacts/bld/rattler-build_numpy_1757505084/work/dist/numpy-2.3.3-cp311-cp311-linux_x86_64.whl)
+ + numpy==2.2.6
+ + nvidia-cudnn-frontend==1.32.1
+ + nvidia-cutlass-dsl==4.8.1
+ + nvidia-cutlass-dsl-libs-base==4.8.1
+ + nvidia-cutlass-dsl-libs-core==4.8.1
+ + nvidia-cutlass-dsl-libs-cu12==4.8.1
+ + nvidia-cutlass-dsl-libs-cu13==4.8.1
+ + nvidia-ml-py==13.615.71
+ + ray==2.59.0
+ + tabulate==0.10.0
+ + vllm==0.1.dev12412+g7a5aae8c6.precompiled (from file:///workspace/kalypso)

@@ -1,0 +1,92 @@
+{
+ "params": {
+  "r1": 10,
+  "r2": 17,
+  "s1": 2429.5,
+  "s2": 37.4,
+  "s3": 2.17,
+  "sigma": 0.788,
+  "p": 166.9,
+  "t": 14578,
+  "g": 1.0
+ },
+ "continuous_optimum": {
+  "b1": 2.82,
+  "b2": 183.3
+ },
+ "integer_optimum": {
+  "b1": 5,
+  "b2": 17,
+  "cost": 26189
+ },
+ "best_1xj": {
+  "b2": 17,
+  "cost": 32605
+ },
+ "layouts": [
+  {
+   "layout": "pair",
+   "b1": 1,
+   "b2": 1,
+   "trummer_tokens": 448029,
+   "calls": 170.0,
+   "in_engine_s": 72.33
+  },
+  {
+   "layout": "1x2",
+   "b1": 1,
+   "b2": 2,
+   "trummer_tokens": 227335,
+   "calls": 85.0,
+   "in_engine_s": 61.75
+  },
+  {
+   "layout": "1x5",
+   "b1": 1,
+   "b2": 5,
+   "trummer_tokens": 94918,
+   "calls": 34.0,
+   "in_engine_s": 55.42
+  },
+  {
+   "layout": "1x10",
+   "b1": 1,
+   "b2": 10,
+   "trummer_tokens": 50779,
+   "calls": 17.0,
+   "in_engine_s": 52.68
+  },
+  {
+   "layout": "1x17",
+   "b1": 1,
+   "b2": 17,
+   "trummer_tokens": 32605,
+   "calls": 10.0,
+   "in_engine_s": 53.24
+  },
+  {
+   "layout": "2x5",
+   "b1": 2,
+   "b2": 5,
+   "trummer_tokens": 88906,
+   "calls": 17.0,
+   "in_engine_s": null
+  },
+  {
+   "layout": "2x10",
+   "b1": 2,
+   "b2": 10,
+   "trummer_tokens": 46186,
+   "calls": 8.5,
+   "in_engine_s": null
+  },
+  {
+   "layout": "5x17 (Trummer's choice)",
+   "b1": 5,
+   "b2": 17,
+   "trummer_tokens": 26189,
+   "calls": 2.0,
+   "in_engine_s": null
+  }
+ ]
+}

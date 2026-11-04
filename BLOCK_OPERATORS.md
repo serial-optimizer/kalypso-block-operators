@@ -57,6 +57,20 @@ Every query response now has a `"stats"` field (§9). Start the server with
 | `vllm/kalypso/execution/pipeline_execution.py` | routing rows after a block |
 | `vllm/kalypso/execution/query_stats.py` | per-query measurements (§9) |
 
+## Tests
+
+Unit tests with a stub model and tokenizer (no GPU, no server) are in
+`tests/kalypso/`. They use `unittest`, so run each file directly after
+`pip install -e .`:
+
+```bash
+python tests/kalypso/test_block_formats.py     # prompts and parsers (§5, §8)
+python tests/kalypso/test_block_operators.py   # BlockSemFilter / Map / Join
+python tests/kalypso/test_block_pipeline.py    # fixed blocks, strategy, cap (§3-§7)
+python tests/kalypso/test_query_stats.py       # per-query stats (§9)
+python tests/kalypso/test_block_filter.py      # M1 block filter
+```
+
 ## §1 What was measured
 
 On a laptop-class GPU with Qwen3-4B (small inputs, one run each, so

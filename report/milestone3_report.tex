@@ -1,0 +1,301 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=0.75in,columnsep=0.25in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[font=small,skip=4pt]{caption}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+
+\titlespacing*{\section}{0pt}{8pt plus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{3pt}
+\titleformat*{\section}{\large\bfseries}
+\titleformat*{\subsection}{\normalsize\bfseries}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt,leftmargin=*}
+\setlength{\emergencystretch}{3em}
+\setlength{\abovedisplayskip}{4pt}
+\setlength{\belowdisplayskip}{4pt}
+\setlength{\textfloatsep}{8pt plus 2pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\arr}{$\rightarrow$}
+\newcommand{\fjm}{filter\arr join\arr map}
+\newcommand{\fjf}{filter\arr join\arr filter}
+\newcommand{\Fjm}{Filter\arr join\arr map}
+\newcommand{\Fjf}{Filter\arr join\arr filter}
+
+\title{\vspace{-1.2em}Block Operators in Kalypso: Milestone 3 Report}
+\author{Shivansh Chhawri \quad Yash Pathak \quad Romasha Guin \quad Justin Ly \quad Shri Venkatakrishnan}
+\date{\vspace{-0.6em}November 2026\vspace{-0.8em}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We analyze block operators for the semantic query processing system Kalypso, where one LLM call answers a block of rows. On a local vLLM engine, batching pays off only in the join: $1\times j$ blocks cut latency by 27--33\%, while block filters and maps are slower than per row in every experiment. A cost model fitted to this machine explains why: once the instruction is a cached prefix, a block can never save prefill, and its reply decodes one token after another. The model drives an auto mode that comes within 0--3.7\% of the best static setting on our workloads. Trummer's token-cost model gets the direction of the join block size right but overstates its benefit about 6$\times$, because the prefix cache makes repeated contracts nearly free. All claims are about latency; blocks change answers, and accuracy is outside this report's claims.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Hardware and workload}\label{sec:hw}
+
+All runs used one Mac Studio (M2 Max, 32\,GB) serving Qwen3-4B (thinking off) through vLLM 0.29.0 with the vllm-metal plugin and Kalypso's 0.29 port: \code{-{}-gpu-memory-utilization 0.6}, a 50,736-token KV cache, 16,384-token context, prefix caching on, chunked prefill of 2,048 tokens. The prefix cache is reset before every run, each setting runs 3 times, and medians are reported (repeats agree within 1\%). KV size is fixed because it moves results: the ContractNLI per-row pipeline ran 27\% faster with a 46K-token cache than with 19K.
+
+\textbf{Workloads.} From the Kalypso scenarios, plus labelled restaurant reviews:
+\begin{itemize}
+  \item \textbf{MEDEC}, first 64 clinical notes ($\sim$430 tokens each, long instruction): filter (has an error?) and map (which sentence?).
+  \item \textbf{Reviews}, 64 per run with label selectivity 0.1 / 0.5 / 0.9: filter (complains about staff?). Short rows, short question: the case most favourable to blocks.
+  \item \textbf{ContractNLI}, 10 contracts (up to $\sim$5K tokens) $\times$ 17 hypotheses: filter, join (entails?), then a map (explain) or a second filter.
+\end{itemize}
+Qwen3-4B answers TRUE to every MEDEC note per row, so that filter's selectivity carries no signal, and at review selectivity 0.1 almost nothing passes.
+
+% ---------------------------------------------------------------------------
+\section{System design}\label{sec:design}
+
+Kalypso now runs filter, map and join as block operators; a query without \code{block\_size} sends exactly the requests it sent before.
+\begin{itemize}
+  \item \code{BlockSemFilter} / \code{BlockSemMap}: $k$ numbered rows per call; the reply lists the passing row numbers, or one \code{<n>: <answer>} line per row, then \code{DONE}.
+  \item \code{BlockSemJoin}: one left row and $j$ right rows ($1\times j$); the reply lists the matching right rows. The left row (a contract) is the shared prefix of every call that compares it, so the prefix cache serves it after the first call.
+\end{itemize}
+A reply without \code{DONE} leaves its rows unanswered, and each is retried alone.
+
+\textbf{Blocks across operators.} A block forms at the first block operator of a stage and runs the stage's consecutive block operators in one scheduler task. After each operator it is either \emph{kept} (the next operator appends its question to the same conversation, so the whole prompt is a cached prefix) or \emph{split} (live rows are re-packed into new blocks and sent again). The \code{reform} argument chooses: \code{"never"}, \code{"always"}, a live-share threshold $\theta$, or \code{"cost"} (default, Section~\ref{sec:keepsplit}). A token cap, 90\% of the context length by default, bounds every block call.
+
+\textbf{Baselines.} Kalypso's default per row puts the row before the instruction and passes a row unless the reply contains ``false''. Our per-row baseline puts the instruction first (\code{layout: "condition\_first"}), so it is a cached prefix across rows, and lets the first word decide (\code{strict\_parse}). Every query returns per-operator token counts, activity windows and block decisions.
+
+% ---------------------------------------------------------------------------
+\section{Batching analysis}\label{sec:analysis}
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Workload (64 rows) & \makecell{Kalypso\\per row} & \makecell{Instr.\\first} & $k{=}4$ & $k{=}8$ & $k{=}16$ \\
+\midrule
+MEDEC filter & 39.3 & \textbf{28.8} & 34.6 & 39.8 & 50.1 \\
+MEDEC map & 33.0 & \textbf{28.5} & 37.5 & 46.2 & 62.2 \\
+Reviews, sel.\ 0.5 & 9.5 & \textbf{5.7} & -- & 6.2 & 6.1 \\
+Reviews, sel.\ 0.9 & 9.5 & \textbf{5.7} & -- & 6.3 & 7.1 \\
+\bottomrule
+\end{tabular}
+\caption{Filter and map alone, latency in seconds. Selectivity is by label; the model passed $\sim$0.1 and $\sim$0.2. $k = 4$ was not run for reviews.}
+\label{tab:filtermap}
+\end{table}
+
+\textbf{Filter and map alone} (Table~\ref{tab:filtermap}). Per row with the instruction first wins everywhere, and blocks lose more as $k$ grows. Every block size computes about as many prompt tokens as that baseline (27.4--27.8K against 27.1K for MEDEC), since per row already gets the instruction from the prefix cache; blocks then add longer prompts, which prefill slower per token, and replies that decode serially (block maps write 3.5$\times$ the output tokens). Layout matters more than blocking: Kalypso's row-first default is 1.2--1.7$\times$ slower because it recomputes the instruction for every row (37.9K computed tokens against 27.1K), though it is designed for whole pipelines, where the row-first prefix serves the next operator.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\linewidth, height=5.2cm,
+  ylabel={Latency / per row}, ylabel style={font=\footnotesize},
+  symbolic x coords={per row,j = 2,j = 5,j = 10,j = 17},
+  xtick=data, ymin=0.6, ymax=1.04, ytick={0.6,0.7,0.8,0.9,1.0},
+  ymajorgrids, grid style={gray!25}, tick label style={font=\footnotesize},
+  legend style={font=\scriptsize, at={(0.98,0.98)}, anchor=north east, draw=none, fill=white, fill opacity=0.85, text opacity=1},
+  every axis plot/.append style={thick, mark=*, mark size=1.6pt},
+]
+\addplot[gray!70] coordinates {(per row,1.000) (j = 2,0.855) (j = 5,0.766) (j = 10,0.729) (j = 17,0.736)};
+\addlegendentry{Join alone}
+\addplot[blue!70!black, very thick] coordinates {(per row,1.000) (j = 5,0.764) (j = 10,0.719) (j = 17,0.797)};
+\addlegendentry{\Fjm}
+\addplot[gray!45, dashed] coordinates {(per row,1.000) (j = 10,0.688) (j = 17,0.666)};
+\addlegendentry{\Fjf}
+\end{axis}
+\end{tikzpicture}
+\caption{$1\times j$ joins run 27--33\% faster than per row; $j = 10$ is enough. Latency relative to the per-row run of the same query, 10 contracts $\times$ 17 hypotheses.}
+\label{fig:join}
+\end{figure}
+
+\textbf{Join and pipelines} (Figure~\ref{fig:join}). The join gains up to $j = 10$ (170 calls fall to 20), then flattens. In \fjm, $j = 17$ is 11\% slower than $j = 10$: a larger join block finishes the join sooner but starts the map later, and 17-row map blocks decode their explanations serially. This is the pipelining trade-off of the specification, measured. All three operators overlap: at $j = 10$ the join and then the map start while the filter is still running.
+
+\begin{table}[t]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Setting & Agree. & Accuracy \\
+\midrule
+MEDEC filter, $k{=}4/8/16$ & .45/.73/.45 & .45/.58/.45; row .62 \\
+MEDEC map, $k{=}4/8/16$ & .12/.12/.11 & \textbf{.70/.78/.82}; row .17--.20 \\
+Reviews 0.9, $k{=}8/16$ & .70/.70 & .36/.33; row .30 \\
+Join, $j{=}2/5/10/17$ & .79/.76/.70/.67 & no labels \\
+F\arr J\arr F, $j{=}10/17$ & .40/.37 & no labels \\
+\bottomrule
+\end{tabular}
+\caption{Blocks change the answers. Agreement with the per-row run (join and pipeline: passing pairs) and accuracy against labels; ``row'' is per row. F\arr J\arr F is \fjf.}
+\label{tab:answers}
+\end{table}
+
+\textbf{Blocks change the answers} (Table~\ref{tab:answers}). Agreement with per row is low throughout and, in the join, falls as $j$ grows, so an accuracy limit has to bound $k$. One result runs the other way: block maps find the erroneous MEDEC sentence far more often than per-row maps, whose answers are usually one or two sentences off. The cause is open; a likely one is that numbered notes in a block keep the sentence numbers in view.
+
+% ---------------------------------------------------------------------------
+\section{Cost model}\label{sec:cost}
+
+The model predicts latency from three token counts per request (cached prompt, computed prompt, generated). Its form is general to transformer serving; its constants are specific to this machine, model and engine and are refit by rerunning the profiling script. Notation: $R$ rows of $s$ tokens, instruction $I$, block size $k$, prompt $P$ with cached prefix $c$, reply $o$, $N$ sequences decoding together holding $K$ KV tokens.
+
+\subsection{Prefill}\label{sec:prefill}
+One request at a time, a prompt of $L$ random token ids (no shared prefix, 128 to 16K tokens, 3 repeats) and one output token; time from vLLM's per-request prefill metric, least-squares fit (error $\le$1\% from 512 tokens):
+\begin{equation}
+T_{pf}(L) = p_0 + p_1 L + p_2 L^2
+\end{equation}
+with $p_0 = 0.069$\,s, $p_1 = 8.85\times10^{-4}$\,s/token, $p_2 = 1.06\times10^{-7}$\,s/token$^2$. The linear term is the work of the weights, the quadratic term attention; at 8K tokens attention is half the cost, and throughput falls from $\sim$930 tokens/s at 1K to 380 at 16K. Concurrent prompts do not raise throughput (870--1,030 tokens/s for 1--32 requests), so prefill is one serial queue. With $c$ tokens cached, integrating the marginal cost $p_1 + 2p_2x$ over the new positions gives
+\begin{equation}\label{eq:cached}
+T_{pf}(P, c) = p_0 + p_1 (P - c) + p_2 \left(P^2 - c^2\right).
+\end{equation}
+Cached tokens are not free: every new token still attends over them. This form is derived, not measured directly; it cut the prediction error on the join from 22\% to 9\%.
+
+\subsection{Decode}\label{sec:decode}
+$N$ requests at once ($N$ = 1--64, context 128 to 8K tokens), each forced to write 128 tokens, streamed; the step time comes from the window where all $N$ decode together:
+\begin{equation}
+T_{step} = \begin{cases} 27.6\,\mathrm{ms} + dK & N = 1 \\ 73.0\,\mathrm{ms} + 0.40\,\mathrm{ms}\cdot N + dK & N \ge 2 \end{cases}
+\end{equation}
+with $d = 1.97$\,ms per 1,000 KV tokens (error $\le$4\%). A step costs nearly the same for 2 or 16 sequences, so short replies decode in parallel almost for free, while a reply of $o$ tokens takes $o$ steps: the longest reply sets decode time.
+
+\subsection{Per row against blocks}\label{sec:rowblock}
+With the instruction first, the prefix cache serves it to every per-row call and every block after the first:
+\begin{align}
+T^{row}_{pf} &= R\left[p_1 s + p_2\left((I+s)^2 - I^2\right)\right], \\
+T^{blk}_{pf} &= \tfrac{R}{k}\left[p_1 k s + p_2\left((I+ks)^2 - I^2\right)\right].
+\end{align}
+Both compute $R\cdot s$ new tokens; subtracting leaves only attention:
+\begin{equation}
+T^{blk}_{pf} - T^{row}_{pf} = R\, p_2\, (k-1)\, s^2 > 0 \quad (k \ge 2).
+\end{equation}
+\textbf{With the instruction cached, a block can never save prefill}: its rows also attend over the rows before them in the block. For the MEDEC filter ($I \approx 220$, $s \approx 424$, $k = 8$) this is 8.5\,s of the measured 11.0\,s gap; the rest is the longer reply. With the row first, every per-row call recomputes the instruction, and blocks save prefill iff
+\begin{equation}
+k < 1 + \frac{p_1 I + p_2 I^2}{p_2\, s^2},
+\end{equation}
+$k < 11.5$ for MEDEC: blocks of 4 beat Kalypso's default (34.6\,s against 39.3\,s), but none beats the cached layout. Decode also favours per row: a block map's reply is $k$ times longer over $R/k$ sequences, $k(73 + 0.4R/k)/(73 + 0.4R) = 6.2\times$ longer decode for $R = 64$, $k = 8$.
+
+\subsection{The $1\times j$ join}\label{sec:joinmodel}
+After a contract's first call, the contract ($p + s_1$ tokens) is cached. With $P_j = p + s_1 + j s_2$, per contract:
+\begin{equation}
+T^{(j)}_{pf} = T_{pf}(P_j, 0) + \left(\tfrac{R_2}{j} - 1\right) T_{pf}\!\left(P_j, p + s_1\right).
+\end{equation}
+By Eq.~\eqref{eq:cached}, the hypotheses' own work is the same for every $j$; $j$ removes the $R_2/j$ factor on the attention over the long contract, $2p_2(p+s_1)s_2$ per hypothesis per call. That term shrinks as $1/j$, so the gain flattens by $j = 10$, while the reply's $\sigma j$ index tokens decode serially.
+
+\subsection{Keep or split}\label{sec:keepsplit}
+Keeping a block holds its dead rows' KV ($D$ tokens) through the replies ahead ($O_{ahead}$ steps); splitting re-sends the live rows: keep iff $D\, d\, O_{ahead} \le T_{pf}(L_{reform})$, unless other work failed admission and dead rows hold at least half the block's reservation.
+
+\subsection{Prediction check}\label{sec:predcheck}
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Group (settings) & Rank corr. & Picks best & Error \\
+\midrule
+MEDEC filter (5) & 1.0 & yes & 7\% \\
+MEDEC map (5) & 1.0 & yes & 12\% \\
+Reviews, 3 sel.\ (4 each) & 1.0/0.8/1.0 & yes & 8--10\% \\
+Join alone (5) & 0.9 & no: 17 vs 10 & 9\% \\
+\Fjf{} (3) & 1.0 & yes & 20\% \\
+\Fjm{} (4) & 0.8 & no: 5 vs 10 & 50\% \\
+\bottomrule
+\end{tabular}
+\caption{Predicted against measured latency per group: rank correlation, whether the predicted fastest setting is the measured fastest, median error.}
+\label{tab:pred}
+\end{table}
+
+The model is applied to each run's recorded per-operator totals, and a pipeline is predicted as the sum of its operators (Table~\ref{tab:pred}). It decides per row against blocks correctly in every group and predicts the join within 9\%, but cannot separate join block sizes within 5\% of each other ($j = 17$ and 10 are 1\% apart). It under-predicts \fjm{} by half; a sum of operators can only over-count, so the error is inside them, most likely the long explanations, whose longest reply sets decode time though only the mean was recorded. Per-request timing would allow an event-level simulation.
+
+% ---------------------------------------------------------------------------
+\section{Batching algorithm}\label{sec:algorithm}
+
+\code{block\_size: "auto"} (\code{controller/autobatch.py}) chooses per row or a block size per operator after the rows are loaded and before the plan is built. Operators are visited in pipeline order; the first rule that applies decides:
+\begin{enumerate}
+  \item \textbf{Join:} $1\times j$ with $j = \min(10$, right rows, largest $j$ under the token cap$)$. One left row keeps it a cached prefix; $j = 10$ was best in the join alone and in \fjm, 3\% behind $j = 17$ in \fjf.
+  \item \textbf{After a block operator:} the same $k$, continuing the block, whose prompt is then a cached prefix (16\% faster than a per-row map after the join).
+  \item \textbf{A filter feeding a join:} per row, row first, so each contract stays cached for the join (80\% of contract tokens from the cache, against under 2\% after a block filter).
+  \item \textbf{Any other filter or map:} the $k \in \{1, 4, 8, 16\}$ with the lowest predicted latency (Section~\ref{sec:rowblock}, plus decode: about 2 reply tokens per row for a filter or $2\sigma k + 2$ per block; \code{answer\_tokens\_per\_row} per row for a map), within the token cap and \code{auto\_max\_k}. The implementation counts each block's instruction as computed, a slight bias toward per row.
+\end{enumerate}
+On this machine rule 4 always picks per row, with the instruction first: for the MEDEC filter it predicted 27.2 / 34.3 / 38.4 / 48.8\,s for $k = 1/4/8/16$ against 28.8 / 34.6 / 39.8 / 50.1\,s measured. Blocks therefore come from rules 1 and 2. Decisions and predictions are returned in the query stats; 108 unit tests pass.
+
+% ---------------------------------------------------------------------------
+\begin{table*}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrllrl@{}}
+\toprule
+Workload & Auto chose & Auto & \multicolumn{2}{l}{Best static} & Kalypso per row & Worst static \\
+\midrule
+MEDEC filter & per row & 29.0\,s & 28.8\,s & per row, instr.\ first & 39.3\,s & 50.1\,s ($k = 16$) \\
+MEDEC map & per row & 28.7\,s & 28.5\,s & per row, instr.\ first & 33.0\,s & 62.2\,s ($k = 16$) \\
+Reviews, sel.\ 0.5 & per row & 5.7\,s & 5.7\,s & per row, instr.\ first & 9.5\,s & 9.5\,s (Kalypso) \\
+Reviews, sel.\ 0.9 & per row & 5.8\,s & 5.7\,s & per row, instr.\ first & 9.5\,s & 9.5\,s (Kalypso) \\
+Join alone & $j = 10$ & 52.9\,s & 52.7\,s & $j = 10$ & 72.3\,s & 72.3\,s (pairs) \\
+\Fjm & per row, $j{=}10$, continue & 136.7\,s & 136.9\,s & $j = 10$ fixed & 190.5\,s & 190.5\,s (per row) \\
+\Fjf & per row, $j{=}10$, continue & 67.8\,s & 65.4\,s & $j = 17$ fixed & 98.2\,s & 98.2\,s (per row) \\
+\bottomrule
+\end{tabular}
+\caption{Auto mode against static settings on the sweep workloads (3 repeats, fixed KV cache).}
+\label{tab:validation}
+\end{table*}
+
+\section{Trummer's cost model}\label{sec:trummer}
+
+Trummer~\cite{trummer} sends $b_1$ left and $b_2$ right rows per call and minimizes token fees:
+\begin{equation}
+c(b_1, b_2) = \frac{r_1 r_2}{b_1 b_2}\left(p + b_1 s_1 + b_2 s_2 + b_1 b_2 \sigma s_3 g\right),
+\end{equation}
+subject to $b_1 s_1 + b_2 s_2 + b_1 b_2 s_3 \sigma \le t$. The optimum fills every call (his Theorem 5.2), in closed form
+\begin{equation}
+b_1^{*} = \frac{-s_1 s_2 + \sqrt{s_1^2 s_2^2 + s_1 s_2 s_3 \sigma t}}{s_1 s_3 \sigma}, \quad b_2^{*} = \frac{t - b_1^{*} s_1}{s_2 + b_1^{*} s_3 \sigma}.
+\end{equation}
+Measured on our join with the Qwen3 tokenizer: $s_1 = 2{,}430$, $s_2 = 37$, $s_3 = 2.2$, $p = 167$, $t = 14{,}578$ tokens, $\sigma = 0.79$, $g = 1$ (no token prices locally). The continuous optimum $b_1^* = 2.8$, $b_2^* = 183$ exceeds the 17 hypotheses; the best integer layout under the limit is $5 \times 17$, two calls of $\sim$12.9K tokens.
+
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Layout & Cost (tokens) & Calls$^*$ & Kalypso \\
+\midrule
+pair & 448,029 & 170 & 72.3\,s \\
+$1\times2$ & 227,335 & 85 & 61.8\,s \\
+$1\times5$ & 94,918 & 34 & 55.4\,s \\
+$1\times10$ & 50,779 & 17 & \textbf{52.7\,s} \\
+$1\times17$ & 32,605 & 10 & 53.2\,s \\
+$\mathbf{5\times17}$ (his) & \textbf{26,189} & 2 & not run \\
+\bottomrule
+\end{tabular}
+\caption{Trummer's cost against latency in Kalypso; $5\times17$ is his choice. $^*$Calls as his continuous model counts them.}
+\label{tab:trummer}
+\end{table}
+
+Table~\ref{tab:trummer} shows the direction for $b_2$ holds but the magnitude does not: his cost falls 8.8$\times$ from pairs to $1\times10$, latency 1.37$\times$, and past $j = 10$ his cost keeps falling while latency is flat. His preference for several contracts per call is untested, since Kalypso's join is $1\times j$; Section~\ref{sec:cost} predicts against it, as two contracts cannot both be cached prefixes and 12.9K-token prompts pay the quadratic term. Time and tokens disagree because (1) the prefix cache makes a repeated contract nearly free (the per-pair run computed 48K of its 448K prompt tokens), (2) cost per token grows with prompt length, so filling calls to the limit makes tokens dearer, (3) a call's reply length, not the total output, sets decode time, and (4) a larger join block delays the next operator in a pipeline, which a single-join model does not price.
+
+% ---------------------------------------------------------------------------
+\section{Validation}\label{sec:validation}
+
+
+
+Auto came within 0--3.7\% of the best static setting on all seven workloads (Table~\ref{tab:validation}); the largest gap is the fixed $j = 10$ in \fjf. It was also 13--40\% faster than Kalypso's per-row default, but only part of that comes from blocks: on filter and map alone auto chose per row, so the gain is the instruction-first layout; only the join and the two pipelines (27--31\% faster) gain from blocks. These are the workloads the constants came from, so this checks the mechanism, not generalization.
+
+\textbf{Held-out experiments (final report).} The same comparison on workloads that played no part in building the algorithm: FEVER (128 claims, filter\arr map), BioDEX (32 articles, map\arr join against reaction terms) and unseen ContractNLI contracts (\fjf). Settings per workload: tuple-wise execution (Kalypso's default and instruction-first per row); static blocks at $k = 4, 8, 16$ and $j = 5, 10, 17$, fixed and with the cost rule; and auto with nothing else set. Same server, KV size fixed and reported, prefix cache reset before each run, 3 repeats. Measures: latency (median and range), regret of auto against the best static setting, tokens and operator activity windows, and accuracy or agreement with per row. Proposed pass criteria: auto within 5\% of the best static setting on every workload, never slower than per row, and agreement no lower than the best static setting's. Limitations: one model on one machine, small inputs (64 rows, 10 contracts), and pipelines under-predicted by the cost model.
+
+% ---------------------------------------------------------------------------
+\section{What we claim, and what we do not}\label{sec:claims}
+
+\textbf{We claim lower latency, not better answers.} The gains come from four choices that avoid repeated work: per-row filters and maps with the instruction first (a block adds $R p_2 (k-1) s^2$ of prefill and a $k$-times longer serial reply); $1\times j$ joins (attention over the cached contract falls as $1/j$); per-row filters feeding a join (the contract stays cached); and continued blocks after a join (the whole prompt is cached). Only the first is computed by the cost model at query time; the others are rules the model explains and the measurements set.
+
+\textbf{Correctness is outside our claims.} The specification sets accuracy aside, so every comparison here is of latency only. But blocks change answers (Table~\ref{tab:answers}), which will be a major factor in choosing for or against them: filter and map blocks agree with per row on 11--83\% of rows (reviews at selectivity 0.1 left out), the join's passing pairs on 67--79\%, and on MEDEC sentence identification blocks were \emph{more} accurate than per row, for reasons not yet understood. A faster block setting is a different result, not the same result sooner. The algorithm has no accuracy model (\code{auto\_max\_k} only caps $k$ by hand); before claiming blocks are better in practice, accuracy must be measured on larger inputs and a stronger model and brought into the decision, for example by calibrating $k$ on a sample of rows per query.
+
+\begin{thebibliography}{1}\small
+\bibitem{trummer} I.~Trummer. Implementing Semantic Join Operators Efficiently. arXiv:2510.08489, 2025.
+\end{thebibliography}
+
+\end{document}

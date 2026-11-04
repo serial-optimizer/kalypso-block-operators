@@ -76,21 +76,36 @@ python tests/kalypso/test_block_filter.py      # M1 block filter
 
 ## §1 What was measured
 
-On a laptop-class GPU with Qwen3-4B (small inputs, one run each, so
-directions only):
-- **Filter and map blocks were slower than one row per call** when outputs
-  grow with the block: a block's answers decode one after another, while
-  per-row calls decode in parallel. The prefix cache already shares a long
-  instruction across per-row calls, so blocks save little prefill.
-- **A 1 x j block join followed by a continued block map was the fastest
-  ContractNLI setting**, about 28 % under per row, with 30 LLM calls
-  instead of 191 (10 contracts x 10 hypotheses).
-- **A k x j join** (several left rows per call) was slower and lost pairs;
-  1 x j with the left row first is the join layout used here.
-- **A block filter in front of a join** hurt: its prompt is not a prefix of
-  the join's prompt, so the join recomputes every left row.
-- The KV cache size changes results a lot (27 % on the per-row baseline);
-  report it with every number.
+Qwen3-4B on an Apple M2 Max (vLLM 0.29 with the Metal backend), KV cache
+fixed at 50,736 tokens, prefix cache reset before every run, 3 repeats
+(medians; repeats agree within ~1 %). Harness and raw results:
+`experiments/sweep_m3/`; full analysis: `report/milestone3_report.pdf`.
+
+| Workload | Kalypso per row | Per row, instruction first | Blocks |
+|---|---|---|---|
+| MEDEC filter, 64 notes | 39.3 s | **28.8 s** | k = 4 / 8 / 16: 34.6 / 39.8 / 50.1 s |
+| MEDEC sentence-ID map, 64 | 33.0 s | **28.5 s** | 37.5 / 46.2 / 62.2 s |
+| Reviews filter, sel. 0.5 | 9.5 s | **5.7 s** | k = 8 / 16: 6.2 / 6.1 s |
+| ContractNLI join, 10 x 17 | 72.3 s (pairs) | | j = 2 / 5 / 10 / 17: 61.8 / 55.4 / **52.7** / 53.2 s |
+| filter -> join -> map | 190.5 s | | j = 5 / 10 / 17: 145.6 / **136.9** / 151.9 s |
+| filter -> join -> filter | 98.2 s | | j = 10 / 17: 67.6 / **65.4** s |
+
+- **Filter and map blocks were slower than per row** in every case. With
+  the instruction first, the prefix cache shares it across per-row calls, so
+  a block cannot save prefill (its rows also attend over each other), and
+  its reply decodes serially while per-row replies decode in parallel.
+- **1 x j joins were up to 27 % faster than pairs**, flat from j = 10: the
+  left row (a contract) is a cached prefix, and j cuts the attention over
+  it. In pipelines, a per-row filter, a 1 x j join and a continued block
+  after it (§3) were 28-33 % faster than per row.
+- **k x j joins** (several left rows per call) were slower and lost pairs;
+  **a block filter in front of a join** hurt, because its prompt is not a
+  prefix of the join's, so the join recomputes every left row.
+- The KV cache size moves results (27 % on the per-row ContractNLI
+  pipeline between a 19K- and a 46K-token cache); report it with every
+  number.
+- **Blocks change answers**: agreement with per row is 0.67-0.79 for the
+  join and lower for filters and maps. All claims here are about latency.
 
 ## §3 Fixed blocks across operators
 

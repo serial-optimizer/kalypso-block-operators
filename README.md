@@ -16,6 +16,14 @@ recomputation and improve query completion time.
 **Block operators** (semantic filter, map and join over a block of rows in
 one LLM call): see [BLOCK_OPERATORS.md](./BLOCK_OPERATORS.md).
 
+| | |
+|---|---|
+| Report (milestone 3) | [`report/milestone3_report.pdf`](./report/milestone3_report.pdf) ([LaTeX source](./report/milestone3_report.tex)) |
+| Design and usage | [`BLOCK_OPERATORS.md`](./BLOCK_OPERATORS.md) |
+| Code | `vllm/kalypso/sem_ops/` (block operators), `vllm/kalypso/controller/` (blocks in the scheduler, strategy, `block_size: "auto"`) |
+| Tests | [`tests/kalypso/`](./tests/kalypso/) (stub model, no GPU) |
+| Experiments and results | [`experiments/`](./experiments/) |
+
 ## Installation
 
 Clone the repository and install vLLM from source, Kalypso is built on top of vLLM as a Semantic Query Processing component:

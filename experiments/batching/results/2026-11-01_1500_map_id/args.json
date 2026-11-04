@@ -1,0 +1,14 @@
+{
+  "base": "http://localhost:8000",
+  "model": "Qwen/Qwen3-4B",
+  "op": "map_id",
+  "rows": "64",
+  "selectivity": "None",
+  "blocks": "1,4,8,16,32",
+  "contracts": "10",
+  "hypotheses": "10",
+  "reps": "3",
+  "max_concurrency": "1024",
+  "seed": "0",
+  "out": "None"
+}

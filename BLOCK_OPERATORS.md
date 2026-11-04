@@ -27,6 +27,7 @@ ops = [
 | Block filter | `block_size: k` (`answer_format: "select"` default, `"keys"` = M1 format) |
 | Block map | `block_size: k`, `answer_tokens_per_row: n` |
 | Block join (1 x j) | on the `join` op: `block_size: j` |
+| Let Kalypso choose (§10) | `block_size: "auto"` (optional `auto_max_k`, `auto_join_j`, `selectivity_hint`) |
 | What happens after a block operator (§4) | `reform: "cost"` (default) / `"never"` / `"always"` / a threshold in [0, 1] |
 | Token cap on a block (§7) | `max_block_tokens: n` (default 90 % of `KALYPSO_MAX_MODEL_LEN`) |
 | Per-row baseline options (§11) | `strict_parse: true`, `layout: "condition_first"` |
@@ -53,7 +54,8 @@ Every query response now has a `"stats"` field (§9). Start the server with
 | `vllm/kalypso/sem_ops/joins.py`, `context/context.py` | `parent_id` on join children |
 | `vllm/kalypso/controller/stage.py` | `BlockTask`, admission, `run_block` (§3, §6, §7) |
 | `vllm/kalypso/controller/strategy.py` | keep or split a block (§4) |
-| `vllm/kalypso/controller/plan.py` | `parse_ops` arguments, stage minimum |
+| `vllm/kalypso/controller/plan.py` | `parse_ops` arguments, stage minimum, resolving `"auto"` |
+| `vllm/kalypso/controller/autobatch.py` | `block_size: "auto"`: per row or a block size per operator (§10) |
 | `vllm/kalypso/execution/pipeline_execution.py` | routing rows after a block |
 | `vllm/kalypso/execution/query_stats.py` | per-query measurements (§9) |
 
@@ -68,6 +70,7 @@ python tests/kalypso/test_block_formats.py     # prompts and parsers (§5, §8)
 python tests/kalypso/test_block_operators.py   # BlockSemFilter / Map / Join
 python tests/kalypso/test_block_pipeline.py    # fixed blocks, strategy, cap (§3-§7)
 python tests/kalypso/test_query_stats.py       # per-query stats (§9)
+python tests/kalypso/test_autobatch.py         # block_size "auto" (§10)
 python tests/kalypso/test_block_filter.py      # M1 block filter
 ```
 
@@ -170,6 +173,36 @@ made it, per query: calls, prompt / cached / computed / output tokens, and
 each operator's first start and last end (overlap = pipelining). Returned in
 the query response under `"stats"`, together with operator counters and the
 block decision log.
+
+## §10 Auto block size
+
+`block_size: "auto"` on `sem_filter`, `sem_map` or `join` lets Kalypso decide,
+per operator, between per row and a block size. It runs once per query,
+after the rows are loaded and before the plan is built
+(`controller/autobatch.py`, called from `SemanticPlan.execute`), and
+rewrites each `"auto"` into a number or into per row. Operators with a
+numeric `block_size`, or none, are not touched. Operators are visited in
+pipeline order and the first rule that applies decides:
+
+1. **Join:** 1 x j with j = min(10, right rows, largest j under the token
+   cap). One left row per call keeps it a cached prefix. j = 10 is a
+   measured value (`auto_join_j` overrides it).
+2. **After a block operator:** the same k, continuing the block (§3), whose
+   whole prompt is then a cached prefix.
+3. **A filter feeding a join:** per row, row first, so each left row stays a
+   cached prefix of the join's prompts.
+4. **Any other filter or map:** the k in {1, 4, 8, 16} with the lowest
+   latency predicted by the cost model, within the token cap and
+   `auto_max_k`. k = 1 means per row with the instruction first and the
+   strict parse (§11).
+
+The cost model predicts prefill from computed and cached prompt tokens and
+decode from reply length and the number of sequences decoding together; its
+constants come from `experiments/engine_profile/` and are specific to one
+machine and model. Every decision, with its reason and predicted latencies,
+is returned in the query stats under `counters.auto_block_size`. Accuracy is
+not modelled: `auto_max_k` caps k by hand. The derivation and the
+validation are in `report/milestone3_report.pdf`, Sections 4, 5 and 7.
 
 ## §11 Per-row baseline options
 

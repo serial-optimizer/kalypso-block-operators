@@ -9,7 +9,9 @@ from vllm.kalypso.budget import KVMemoryManager
 from vllm.kalypso.execution.pipeline_execution import PlanExecutor
 from vllm.kalypso.controller.map_estimator import MapRatioEstimator
 from .stage import Stage, Task, stage_builder
-from .strategy import make_policy
+from .strategy import default_max_block_tokens, make_policy
+from . import autobatch
+from vllm.kalypso.sem_ops.prompt_utils import get_system_prompt
 
 class SemanticPlan:
     ESTIMATED_CTX_SAMPLE_SIZE = 100
@@ -584,7 +586,18 @@ class SemanticPlan:
         
         ctxs = list(data._data_source(raw_request, query.data_path, self.executor))
         MapRatioEstimator.instance()
-        physical_ops = self.parse_ops(query.ops)
+        # block_size "auto" (controller/autobatch.py): resolved from this
+        # query's rows before the plan is built. Without "auto" the ops are
+        # passed through unchanged.
+        logical_ops, auto_decisions = query.ops, []
+        if any(node.get("args", {}).get("block_size") == "auto" for node in query.ops):
+            manager = KVMemoryManager.get_instance()
+            logical_ops, auto_decisions = autobatch.resolve(
+                query.ops, ctxs, manager.token_length, default_max_block_tokens(),
+                system_tokens=manager.token_length(get_system_prompt()[0]["content"]),
+            )
+            print(f"[query] auto block sizes: {json.dumps(auto_decisions)}")
+        physical_ops = self.parse_ops(logical_ops)
         plan = self.build(ctxs, physical_ops)
         self.print_plan(plan)
 
@@ -596,6 +609,8 @@ class SemanticPlan:
         # every scheduler task inherits this query's stats; reset in
         # `finally` so a failed query doesn't leave them in the context.
         stats, stats_token = query_stats.start_query()
+        if auto_decisions:
+            stats.counters["auto_block_size"] = auto_decisions
         try:
             out, _ = await self.plan_executor.execute(ctxs, plan)
         finally:

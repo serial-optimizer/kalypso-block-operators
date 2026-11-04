@@ -1,0 +1,606 @@
+{
+ "request_id": "71c46d383d9648d78dd25f63bb7ba6e5",
+ "model_name": "Qwen/Qwen3-4B",
+ "data_path": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/MEDEC-TrainingSet-1000.csv",
+ "ops": [
+  {
+   "op": "sem_filter",
+   "args": {
+    "prompt": "This is the MEDEC benchmark for medical error detection in clinical notes. The note may contain one subtle deliberately injected medical error in one numbered sentence, such as an incorrect diagnosis, pathogen, treatment, test, anatomy, epidemiology, or clinical fact. About half of the notes contain an error. Compare each numbered sentence against the rest of the case context and expected medical knowledge. Answer TRUE if any numbered sentence is medically inconsistent or likely erroneous. Answer FALSE only if all numbered sentences are medically consistent. Return only TRUE or FALSE.",
+    "max_tokens": 128,
+    "block_size": 5,
+    "reform": "never"
+   }
+  },
+  {
+   "op": "sem_map",
+   "args": {
+    "prompt": "Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.",
+    "block_size": 5,
+    "reform": "never",
+    "answer_tokens_per_row": 12
+   }
+  },
+  {
+   "op": "sem_map",
+   "args": {
+    "prompt": "Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.",
+    "block_size": 5,
+    "reform": "never",
+    "answer_tokens_per_row": 128
+   }
+  }
+ ],
+ "num_output_rows": 10,
+ "latency_sec": 24.488,
+ "stats": {
+  "elapsed_seconds": 24.4587,
+  "total": {
+   "requests": 6,
+   "prompt_tokens": 16364,
+   "cached_tokens": 10736,
+   "computed_tokens": 5628,
+   "completion_tokens": 427,
+   "truncated": 0,
+   "llm_seconds": 43.054
+  },
+  "ops": {
+   "0:BlockSemFilter": {
+    "requests": 2,
+    "prompt_tokens": 5136,
+    "cached_tokens": 208,
+    "computed_tokens": 4928,
+    "completion_tokens": 24,
+    "truncated": 0,
+    "llm_seconds": 14.0145,
+    "first_start": 0.0062,
+    "last_end": 7.0306
+   },
+   "1:BlockSemMap": {
+    "requests": 2,
+    "prompt_tokens": 5438,
+    "cached_tokens": 5120,
+    "computed_tokens": 318,
+    "completion_tokens": 80,
+    "truncated": 0,
+    "llm_seconds": 8.1301,
+    "first_start": 6.9965,
+    "last_end": 11.0953
+   },
+   "2:BlockSemMap": {
+    "requests": 2,
+    "prompt_tokens": 5790,
+    "cached_tokens": 5408,
+    "computed_tokens": 382,
+    "completion_tokens": 323,
+    "truncated": 0,
+    "llm_seconds": 20.9094,
+    "first_start": 11.0624,
+    "last_end": 24.458
+   }
+  },
+  "counters": {
+   "0:BlockSemFilter": {
+    "calls": 2,
+    "rows": 10,
+    "answered": 10,
+    "passed": 10,
+    "failed": 0,
+    "unanswered": 0,
+    "truncated_calls": 0,
+    "recovery_calls": 0,
+    "block_sizes": {
+     "5": 2
+    }
+   },
+   "1:BlockSemMap": {
+    "calls": 2,
+    "rows": 10,
+    "answered": 10,
+    "passed": 10,
+    "failed": 0,
+    "unanswered": 0,
+    "truncated_calls": 0,
+    "recovery_calls": 0,
+    "block_sizes": {
+     "5": 2
+    }
+   },
+   "2:BlockSemMap": {
+    "calls": 2,
+    "rows": 10,
+    "answered": 10,
+    "passed": 10,
+    "failed": 0,
+    "unanswered": 0,
+    "truncated_calls": 0,
+    "recovery_calls": 0,
+    "block_sizes": {
+     "5": 2
+    }
+   }
+  }
+ },
+ "results": [
+  {
+   "idx": 7,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-24\n\nClinical note:\nA 22-year-old female is hospitalized with fever and hypotension refractory to fluid resuscitation. Her vital signs are as follows: T 39.0 C, P 110, BP 86/52, RR 12, SpO2 98%. Physical exam reveals diffuse macular erythroderma (Figure A) and the following findings of the conjunctiva (Figure B) and oral cavity (Figure C). She complains of muscle aches as well as diarrhea for the past 3 days. She denies any recent travel or new sexual partners. She had her last menses 4 days ago and always uses a tampon. Gram stain reveals an aerobic, gram-positive cocci in chains.\n\nNumbered sentences:\n0 A 22-year-old female is hospitalized with fever and hypotension refractory to fluid resuscitation.\n1 Her vital signs are as follows: T 39.0 C, P 110, BP 86/52, RR 12, SpO2 98%.\n2 Physical exam reveals diffuse macular erythroderma (Figure A) and the following findings of the conjunctiva (Figure B) and oral cavity (Figure C).\n3 She complains of muscle aches as well as diarrhea for the past 3 days.\n4 She denies any recent travel or new sexual partners.\n5 She had her last menses 4 days ago and always uses a tampon.\n6 Gram stain reveals an aerobic, gram-positive cocci in chains.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "6"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Gram stain reveals an aerobic, gram-positive coccus in chains."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "6"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Gram stain reveals an aerobic, gram-positive coccus in chains."
+    }
+   ]
+  },
+  {
+   "idx": 8,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-30\n\nClinical note:\nA previously healthy 5-year-old boy is brought to the physician because of increasing weakness and a retroauricular rash that started 2 days ago. The rash spread rapidly and involves the trunk and extremities. Last week, he had a mild sore throat, pink eyes, and a headache. His family recently immigrated from Ethiopia. His immunization status is unknown. The patient appears severely ill. His temperature is 38.5 C (101.3 F). Examination shows tender postauricular and suboccipital lymphadenopathy. There is a nonconfluent, maculopapular rash over the torso and extremities. The patient is infected with togavirus.\n\nNumbered sentences:\n0 A previously healthy 5-year-old boy is brought to the physician because of increasing weakness and a retroauricular rash that started 2 days ago.\n1 The rash spread rapidly and involves the trunk and extremities.\n2 Last week, he had a mild sore throat, pink eyes, and a headache.\n3 His family recently immigrated from Ethiopia.\n4 His immunization status is unknown.\n5 The patient appears severely ill.\n6 His temperature is 38.5 C (101.3 F).\n7 Examination shows tender postauricular and suboccipital lymphadenopathy.\n8 There is a nonconfluent, maculopapular rash over the torso and extremities.\n9 The patient is infected with togavirus.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "9"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "The patient is infected with togavirus."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "9"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "The patient is infected with togavirus."
+    }
+   ]
+  },
+  {
+   "idx": 5,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-16\n\nClinical note:\nA previously healthy 15-year-old girl is brought to the emergency department 24 hours after the onset of a severe headache. She returned from a 1-week camping trip 3 days ago; she went spelunking and swimming in a freshwater lake during the trip. She is agitated, uncooperative, and oriented only to person. Her temperature is 38.9 C (102 F), pulse is 112/min, respirations are 20/min, and blood pressure is 100/68 mm Hg. There are several crusted insect bites on her extremities. Neurologic examination shows diffuse hyperreflexia and an extensor plantar response bilaterally. Her neck is supple without lymphadenopathy. An MRI of the brain shows asymmetrical, bitemporal hyperintensities. A lumbar puncture is performed. Cerebrospinal fluid analysis shows:\nOpening pressure 150 mm H2O\nGlucose 58 mg/dL\nProtein 108 mg/dL\nLeukocyte count 150/mm3\nSegmented neutrophils 15%\nLymphocytes 85%\nErythrocyte count 25/mm3\nThe patient is infected by Neisseria meningitidis.\n\nNumbered sentences:\n0 A previously healthy 15-year-old girl is brought to the emergency department 24 hours after the onset of a severe headache.\n1 She returned from a 1-week camping trip 3 days ago; she went spelunking and swimming in a freshwater lake during the trip.\n2 She is agitated, uncooperative, and oriented only to person.\n3 Her temperature is 38.9 C (102 F), pulse is 112/min, respirations are 20/min, and blood pressure is\n4 100/68 mm\n5 Hg.\n6 There are several crusted insect bites on her extremities.\n7 Neurologic examination shows diffuse hyperreflexia and an extensor plantar response bilaterally.\n8 Her neck is supple without lymphadenopathy.\n9 An MRI of the brain shows asymmetrical, bitemporal hyperintensities.\n10 A lumbar puncture is performed.\n11 Cerebrospinal fluid analysis shows:\n\n12 Opening pressure 150 mm\n13 H2O\n\n14 Glucose 58 mg/dL\n\n15 Protein 108\n16 mg/dL\n\n17 Leukocyte count 150/mm3\nSegmented neutrophils 15%\n\n18 Lymphocytes 85%\n\n19 Erythrocyte count 25/mm3\n\n20 The patient is infected by Neisseria meningitidis.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "20"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "The patient is infected by Neisseria meningitidis."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "20"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "The patient is infected by Neisseria meningitidis."
+    }
+   ]
+  },
+  {
+   "idx": 6,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-19\n\nClinical note:\nA 47-year-old woman comes to the emergency department because of worsening pain, discoloration, and swelling of her right hand. Two days ago, she was camping outdoors in Texas with her two young children. She was awoken in the middle of the night by \u00e2\u20ac\u0153something crawling on my hand.\u00e2\u20ac\u009d The following morning, she saw a wound on her hand that was initially painless, but over the next several hours she noticed reddening and blistering. Yesterday, the lesion turned blue with a blackish discoloration at the center. Her temperature is 38 C (100.4 F), pulse is 83/min, and blood pressure is 128/84 mm Hg. Physical examination shows a bluish plaque with a central area of necrosis surrounded by a rim of erythema at the dorsum of the right hand. A brown recluse spider bite is responsible for the patient's condition.\n\nNumbered sentences:\n0 A 47-year-old woman comes to the emergency department because of worsening pain, discoloration, and swelling of her right hand.\n1 Two days ago, she was camping outdoors in Texas with her two young children.\n2 She was awoken in the middle of the night by \u00e2\u20ac\u0153something crawling on my hand.\u00e2\u20ac\u009d\n3 The following morning, she saw a wound on her hand that was initially painless, but over the next several hours she noticed reddening and blistering.\n4 Yesterday, the lesion turned blue with a blackish discoloration at the center.\n5 Her temperature is 38 C (100.4 F), pulse is 83/min, and\n6 blood pressure is 128/84 mm\n7 Hg.\n8 Physical examination shows a bluish plaque with a central area of necrosis surrounded by a rim of erythema at the dorsum of the right hand.\n9 A brown recluse spider bite is responsible for the patient's condition.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "9"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "A brown recluse spider bite is responsible for the patient's condition."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "9"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "A brown recluse spider bite is responsible for the patient's condition."
+    }
+   ]
+  },
+  {
+   "idx": 9,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-31\n\nClinical note:\nA 3100-g (6.9-lb) male newborn is brought to the emergency department by his mother because of fever and irritability. The newborn was delivered at home 15 hours ago. He was born at 39 weeks' gestation. The mother's last prenatal visit was at the beginning of the first trimester. She received all standard immunizations upon immigrating from Mexico two years ago. Seven weeks ago, she experienced an episode of painful, itching genital vesicles, which resolved spontaneously. Four hours before going into labor she noticed a gush of blood-tinged fluid from her vagina. The newborn is ill-appearing and lethargic. His temperature is 39.9 C (103.8 F), pulse is 170/min, respirations are 60/min, and blood pressure is 70/45 mm Hg. His skin is mildly icteric. Expiratory grunting is heard on auscultation. Skin turgor and muscle tone are decreased. Laboratory studies show:\nHemoglobin 15 g/dL\nLeukocyte count 33,800/mm3\nPlatelet count 100,000/mm3\nSerum glucose 55 mg/dL\nDiagnosis was caused by herpes simplex virus.\n\nNumbered sentences:\n0 A 3100-g (6.9-lb) male newborn is brought to the emergency department by his mother because of fever and irritability.\n1 The newborn was delivered at home 15 hours ago.\n2 He was born at 39 weeks' gestation.\n3 The mother's last prenatal visit was at the beginning of the first trimester.\n4 She received all standard immunizations upon immigrating from Mexico two years ago.\n5 Seven weeks ago, she experienced an episode of painful, itching genital vesicles, which resolved spontaneously.\n6 Four hours before going into labor she noticed a gush of blood-tinged fluid from her vagina.\n7 The newborn is ill-appearing and lethargic.\n8 His temperature is 39.9 C (103.8 F), pulse is 170/min, respirations are 60/min, and blood pressure is 70/45 mm\n9 Hg.\n10 His skin is mildly icteric.\n11 Expiratory grunting is heard on auscultation.\n12 Skin turgor and muscle tone are decreased.\n13 Laboratory studies show:\n\n14 Hemoglobin 15\n15 g/dL\n\n16 Leukocyte count\n17 33,800/mm3\nPlatelet count 100,000\n18 /mm3\n\n19 Serum glucose 55 mg/dL\n\n20 Diagnosis was caused by herpes simplex virus.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "20"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Diagnosis was caused by herpes simplex virus."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "20"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Diagnosis was caused by herpes simplex virus."
+    }
+   ]
+  },
+  {
+   "idx": 4,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-12\n\nClinical note:\nTwo days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain. The wound is swollen. He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings. He works on a farm on the outskirts of the city. He appears anxious. His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm Hg. Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh. The skin over the thigh appears darker than the skin on the lower leg. There are multiple blisters around the wound. Light palpation around the wound causes severe pain; crepitus is present. Patient has a Rhizopus oryzae infection.\n\nNumbered sentences:\n0 Two days after hospital admission and surgical treatment for a cut on his right thigh from a sickle, a 35-year-old man has fever, chills, and intense pain.\n1 The wound is swollen.\n2 He had a similar injury 4 months ago that resolved following treatment with bacitracin ointment and daily dressings.\n3 He works on a farm on the outskirts of the city.\n4 He appears anxious.\n5 His temperature is 38.5 C (101.3 F), pulse is 103/min, and blood pressure is 114/76 mm\n6 Hg.\n7 Examination shows a 6-cm edematous deep, foul-smelling wound on the medial surface of the right thigh.\n8 The skin over the thigh appears darker than the skin on the lower leg.\n9 There are multiple blisters around the wound.\n10 Light palpation around the wound causes severe pain; crepitus is present.\n11 Patient has a Rhizopus oryzae infection.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "11"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Rhizopus oryzae is a type of mold that is typically associated with fungal infections, not with the symptoms described. The correct organism for this presentation is likely Rhizopus oryzae."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "11"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Rhizopus oryzae is a type of mold that is typically associated with fungal infections, not with the symptoms described. The correct organism for this presentation is likely Rhizopus oryzae."
+    }
+   ]
+  },
+  {
+   "idx": 3,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-11\n\nClinical note:\nA 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months. Over the past 10 days, he has had low-grade fevers and night sweats. He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago. He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions. He does not use illicit drugs. The patient takes no medications. He appears weak. His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64 mm Hg. The lungs are clear to auscultation. A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space. There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers. Streptococcus sanguinis is seen on smear.\n\nNumbered sentences:\n0 A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.\n1 Over the past 10 days, he has had low-grade fevers and night sweats.\n2 He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago.\n3 He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions.\n4 He does not use illicit drugs.\n5 The patient takes no medications.\n6 He appears weak.\n7 His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64\n8 mm\n9 Hg.\n10 The lungs are clear to auscultation.\n11 A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space.\n12 There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n13 Streptococcus sanguinis is seen on smear.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "13"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Streptococcus sanguinis is a type of streptococcus that is typically associated with dental plaque, not with the symptoms described. The correct organism for this presentation is likely Streptococcus pneumoniae."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "13"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Streptococcus sanguinis is a type of streptococcus that is typically associated with dental plaque, not with the symptoms described. The correct organism for this presentation is likely Streptococcus pneumoniae."
+    }
+   ]
+  },
+  {
+   "idx": 2,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-10\n\nClinical note:\nA 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months. Over the past 10 days, he has had low-grade fevers and night sweats. He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago. He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions. He does not use illicit drugs. The patient takes no medications. He appears weak. His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64 mm Hg. The lungs are clear to auscultation. A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space. Culture reports indicate the presence of streptococcus gallolyticus. There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n\nNumbered sentences:\n0 A 34-year-old man comes to the physician because of fatigue and shortness of breath with moderate exertion for the past 2 months.\n1 Over the past 10 days, he has had low-grade fevers and night sweats.\n2 He has no history of serious illness except for a bicuspid aortic valve diagnosed 5 years ago.\n3 He has smoked one pack of cigarettes daily for 10 years and drinks 3\u00e2\u20ac\u201c5 beers on social occasions.\n4 He does not use illicit drugs.\n5 The patient takes no medications.\n6 He appears weak.\n7 His temperature is 37.7 C (99.9 F), pulse is 70/min, and blood pressure is 128/64\n8 mm\n9 Hg.\n10 The lungs are clear to auscultation.\n11 A grade 2/6 systolic murmur is heard best at the right sternal border and second intercostal space.\n12 Culture reports indicate the presence of streptococcus gallolyticus.\n13 There are several hemorrhages underneath his fingernails on both hands and multiple tender, red nodules on his fingers.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "12"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Streptococcus gallolyticus is a type of streptococcus that is typically associated with infections of the gastrointestinal tract, not with the symptoms described. The correct organism for this presentation is likely Streptococcus pneumoniae."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "12"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Streptococcus gallolyticus is a type of streptococcus that is typically associated with infections of the gastrointestinal tract, not with the symptoms described. The correct organism for this presentation is likely Streptococcus pneumoniae."
+    }
+   ]
+  },
+  {
+   "idx": 1,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-2\n\nClinical note:\nA 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days. She states she has noticed her daughter scratching her buttocks and anus for the past week; however, now she is scratching her groin quite profusely as well. The mother notices that symptoms seem to be worse at night. The girl is otherwise healthy, is up to date on her vaccinations, and feels well. She was recently treated with amoxicillin for a middle ear infection. The child also had a recent bought of diarrhea that was profuse and watery that seems to be improving. Her temperature is 98.5 F (36.9 C), blood pressure is 111/70 mmHg, pulse is 83/min, respirations are 16/min, and oxygen saturation is 98% on room air. Physical exam is notable for excoriations over the girl's anus and near her vagina. Suspected of infection with Giardia lamblia.\n\nNumbered sentences:\n0 A 9-year-old girl is brought to the pediatrician by her mother who reports that the girl has been complaining of genital itching over the past few days.\n1 She states she has noticed her daughter scratching her buttocks and anus for the past week; however, now she is scratching her groin quite profusely as well.\n2 The mother notices that symptoms seem to be worse at night.\n3 The girl is otherwise healthy, is up to date on her vaccinations, and feels well.\n4 She was recently treated with amoxicillin for a middle ear infection.\n5 The child also had a recent bought of diarrhea that was profuse and watery that seems to be improving.\n6 Her temperature is 98.5 F (36.9 C), blood pressure is 111/70\n7 mmHg, pulse is\n8 83/min, respirations are 16/min, and oxygen saturation is 98% on room air.\n9 Physical exam is notable for excoriations over the girl's anus and near her vagina.\n10 Suspected of infection with Giardia lamblia.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "10"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Giardia lamblia is a parasitic infection, not a bacterial infection. The correct diagnosis for the symptoms described is likely a parasitic infection, not a bacterial infection."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "10"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Giardia lamblia is a parasitic infection, not a bacterial infection. The correct diagnosis for the symptoms described is likely a parasitic infection, not a bacterial infection."
+    }
+   ]
+  },
+  {
+   "idx": 0,
+   "input_context": [
+    {
+     "role": "system",
+     "type": "text",
+     "content": "You are a helpful assistant for executing semantic operators.\nYou will be given data and an operation description.\nApply the operation to the provided data exactly as specified and return only the required result.\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "CONTEXT:\n  {\n    \"text\": Text ID: ms-train-0\n\nClinical note:\nA 53-year-old man comes to the physician because of a 1-day history of fever and chills, severe malaise, and cough with yellow-green sputum. He works as a commercial fisherman on Lake Superior. Current medications include metoprolol and warfarin. His temperature is 38.5 C (101.3 F), pulse is 96/min, respirations are 26/min, and blood pressure is 98/62 mm Hg. Examination shows increased fremitus and bronchial breath sounds over the right middle lung field. After reviewing imaging, the causal pathogen was determined to be Haemophilus influenzae. An x-ray of the chest showed consolidation of the right upper lobe.\n\nNumbered sentences:\n0 A 53-year-old man comes to the physician because of a 1-day history of fever and chills, severe malaise, and cough with yellow-green sputum.\n1 He works as a commercial fisherman on Lake Superior.\n2 Current medications include metoprolol and warfarin.\n3 His temperature is 38.5 C (101.3 F), pulse is 96/min, respirations are 26/min, and blood pressure is 98/62 mm\n4 Hg.\n5 Examination shows increased fremitus and bronchial breath sounds over the right middle lung field.\n6 After reviewing imaging, the causal pathogen was determined to be Haemophilus influenzae.\n7 An x-ray of the chest showed consolidation of the right upper lobe.\n  }\n"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Identify the numbered sentence that contains the medical error. Return only the sentence ID as an integer, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "6"
+    },
+    {
+     "role": "user",
+     "type": "text",
+     "content": "TASK:\nYou  are presented with a context and a mapping instruction.\nApply the instruction to the context and produce the mapped output.\nThe output must strictly follow the instruction and contain no extra commentary.\nMap Instruction:Generate the corrected version of the erroneous numbered sentence. Return only the corrected sentence, with no explanation.\n\n\nANSWER:\n"
+    },
+    {
+     "role": "assistant",
+     "content": "Haemophilus influenzae is not a common cause of community-acquired pneumonia, and it is more commonly associated with children and can be a cause of bronchitis rather than pneumonia. The correct pathogen for this presentation is likely Streptococcus pneumoniae."
+    }
+   ],
+   "right_input_context": [],
+   "outputs": [
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.filters.BlockSemFilter'>",
+     "value": "true"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "6"
+    },
+    {
+     "op": "<class 'vllm.kalypso.sem_ops.map.BlockSemMap'>",
+     "value": "Haemophilus influenzae is not a common cause of community-acquired pneumonia, and it is more commonly associated with children and can be a cause of bronchitis rather than pneumonia. The correct pathogen for this presentation is likely Streptococcus pneumoniae."
+    }
+   ]
+  }
+ ]
+}

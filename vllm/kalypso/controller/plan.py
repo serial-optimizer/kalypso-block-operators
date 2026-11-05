@@ -127,8 +127,8 @@ class SemanticPlan:
                     min_fraction=1.0,
                     max_fraction=1.0,
                 )
-            
-            
+
+
             # This is for ablation
             # elif num_stages == 3:
             #     # Stage 1 / 2 / 3 fractions; keep exactly one line uncommented.

@@ -736,10 +736,11 @@ async def semantic_query(
         "ops": sem_request.ops,
         "num_output_rows": len(out_ctxs),
         "latency_sec": round(elapsed, 3),
-        # Per-query measurements set by SemanticPlan.execute (Kalypso,
-        # execution/query_stats.py; BLOCK_OPERATORS.md
-        #  §9). None if not set.
-        "stats": getattr(raw_request.state, "kalypso_stats", None),
+        "execution_stats": getattr(
+            raw_request.state,
+            "kalypso_execution_stats",
+            {},
+        ),
         "results": results,
     }
 

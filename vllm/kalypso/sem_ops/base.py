@@ -1,13 +1,15 @@
 from enum import Enum, auto
 from dataclasses import dataclass, field
 
-
 class OpName:
     SEM_FILTER = "sem_filter"
     SEM_JOIN = "sem_join"
     SEM_CLASSIFY = "sem_classify"
     SEM_TOPK = "sem_topk"
     SEM_MAP = "sem_map"
+    BLOCK_FILTER = "block_filter"
+    BLOCK_JOIN = "block_join"
+    BLOCK_MAP = "block_map"
     SEM_AGG = "sem_agg"
     JOIN = "join"
     CARTESIAN_PRODUCT = "cp"
@@ -20,6 +22,9 @@ OPERATOR_LIST = [
     OpName.SEM_CLASSIFY,
     OpName.SEM_TOPK,
     OpName.SEM_MAP,
+    OpName.BLOCK_FILTER,
+    OpName.BLOCK_JOIN,
+    OpName.BLOCK_MAP,
     OpName.SEM_AGG,
     OpName.JOIN,
     OpName.CARTESIAN_PRODUCT,
@@ -30,6 +35,7 @@ OPERATOR_LIST = [
 class OpBehavior(Enum):
     TUPLE_INDEPENDENT = auto()   # sem_filter, sem_map, sem_classify, sem_join
     BLOCKING = auto()     # sem_topk, sem_agg, 
+    BLOCK_STREAMING = auto()  # block filter, map, and join stages
     JOIN = auto()     # join, cartesian product
 
 

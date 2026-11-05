@@ -4,9 +4,8 @@ import time
 
 from vllm.kalypso.budget import KVMemoryManager
 from vllm.kalypso.context import RetryTaskResult
-from vllm.kalypso.execution import query_stats
 # from vllm.kalypso.controller.map_estimator import MapRatioEstimator
-from vllm.kalypso.controller.stage import BlockResult, BlockTask, Task
+from vllm.kalypso.controller.stage import BlockStage, BlockStageResult, BlockStageTask, Task
 from vllm.kalypso.sem_ops import OpBehavior, ops
 
 
@@ -104,6 +103,38 @@ class JoinTracker:
                 self.on_release(self.stage_id, self.reserved_budget)
 
 
+class TaskFanoutTracker:
+    """Finalize one parent task after all its output branches finish."""
+
+    def __init__(self, pending_children: int, on_complete):
+        if pending_children < 1:
+            raise ValueError("pending_children must be >= 1")
+
+        self.pending_children = pending_children
+        self.on_complete = on_complete
+        self.lock = asyncio.Lock()
+        self.completed = False
+
+    async def child_finished(self):
+        should_complete = False
+
+        async with self.lock:
+            if self.completed:
+                return
+
+            self.pending_children -= 1
+
+            if self.pending_children < 0:
+                raise RuntimeError("Fanout tracker completed too many times")
+
+            if self.pending_children == 0:
+                self.completed = True
+                should_complete = True
+
+        if should_complete:
+            await self.on_complete()
+
+
 class AsyncPipelineExecutor:
     LOG_SCHEDULER = True
     LOG_SCHEDULER_INTERVAL_SEC = 1.0
@@ -191,19 +222,62 @@ class AsyncPipelineExecutor:
             for tracker in task.trackers:
                 await tracker.child_finished()
 
-        def record_input(stage_id: int):
+        async def finalize_block_parent(parent_task: Task):
+            """Release a parent pin and complete its input task."""
+            parent_ctx = parent_task.ctx
+
+            if parent_ctx.state.pin_req_id is not None:
+                await parent_ctx.state.executor.unpin(
+                    parent_ctx.state.raw_request,
+                    parent_ctx.state.pin_req_id,
+                )
+                parent_ctx.state.pin_req_id = None
+
+            await finalize_task(parent_task)
+
+        def record_input(stage_id: int, count: int = 1):
             if stage_id in stage_stat:
-                stage_stat[stage_id]["input"] += 1
+                stage_stat[stage_id]["input"] += count
             else:
-                stage_stat[stage_id] = {"input": 1, "output": 0}
+                stage_stat[stage_id] = {"input": count, "output": 0}
 
         def record_output(stage_id: int, count: int):
             if stage_id not in stage_stat:
                 stage_stat[stage_id] = {"input": 0, "output": 0}
             stage_stat[stage_id]["output"] += count
 
+        # input_closed[i] means no more tasks can arrive at stage i.
+        input_closed = [False] * len(stages)
+
         def has_pending_work():
-            return any(stage.has_waiting_tasks() for stage in stages)
+            return any(
+                stage.has_waiting_tasks()
+                or (
+                    isinstance(stage, BlockStage)
+                    and stage.has_pending_inputs()
+                )
+                for stage in stages
+            )
+
+        def close_drained_stages():
+            """Propagate end-of-input and flush downstream partial blocks."""
+            for idx in range(1, len(stages)):
+                if input_closed[idx]:
+                    continue
+
+                previous = stages[idx - 1]
+
+                previous_drained = (
+                    previous.ready_count() == 0
+                    and previous.running_count() == 0
+                )
+
+                if input_closed[idx - 1] and previous_drained:
+                    input_closed[idx] = True
+
+                    current = stages[idx]
+                    if isinstance(current, BlockStage):
+                        current.flush_pending()
 
         async def rebalance_stage_capacity():
             changed = False
@@ -311,28 +385,6 @@ class AsyncPipelineExecutor:
         #     )
         #     task.ctx.state.retry_max_tokens = max_tokens
 
-        def take_admitted(stage, unit):
-            # Remove what was just admitted from the queue. For an ordinary
-            # Task this is the old record_input + pop_task. A block counts
-            # each of its rows as a stage input, except rows coming back from
-            # a block (survivors of a split, recovery rows): they were counted
-            # when their first block was admitted (10-26 review, finding 4).
-            rows = unit.rows if isinstance(unit, BlockTask) else [unit]
-            for row in rows:
-                if not row.reentry:
-                    record_input(stage.stage_id)
-            stage.take_waiting(unit)
-
-        def count_dropped_unanswered(op):
-            # Rows a block operator still couldn't answer when re-asked alone
-            # are dropped; count them in the query's stats under the operator
-            # (execution/query_stats.py). The M1 class counters count these
-            # drops themselves (BlockSemFilter._record, keys format).
-            stats = query_stats.current_query()
-            if stats is not None:
-                counters = stats.counters.setdefault(query_stats.op_label(op), {})
-                counters["dropped_unanswered"] = counters.get("dropped_unanswered", 0) + 1
-
         async def launch_ready_tasks():
             launched = False
 
@@ -342,22 +394,12 @@ class AsyncPipelineExecutor:
                     if task is None:
                         break
 
-                    # At a block operator, the head row is admitted together
-                    # with the rows waiting behind it, as one BlockTask.
-                    # Otherwise this is the head task itself.
-                    task = stage.admission_unit(task)
-
                     # refresh_retry_max_tokens(stage, task)
                     if await stage.accept(task, self.manager) is None:
-                        # Remember that this stage has work that doesn't fit:
-                        # the block strategy's memory-pressure check reads it
-                        # (controller/strategy.py; BLOCK_OPERATORS.md §4b). Nothing
-                        # else reads it, so per-row scheduling is unchanged.
-                        stage.admission_blocked = True
                         break
 
-                    stage.admission_blocked = False
-                    take_admitted(stage, task)
+                    record_input(stage.stage_id, len(task.items) if isinstance(task, BlockStageTask) else 1)
+                    stage.pop_task()
                     log_running_tasks(
                         f"start task={task.task_id} stage={stage.stage_id}"
                     )
@@ -375,12 +417,8 @@ class AsyncPipelineExecutor:
                 if task is None:
                     continue
 
-                # Same block formation as launch_ready_tasks, so a block
-                # too big for the free budget still runs as a block once
-                # nothing else is running (M1 decision 4).
-                task = stage.admission_unit(task)
-                stage.admission_blocked = False
-                take_admitted(stage, task)
+                record_input(stage.stage_id, len(task.items) if isinstance(task, BlockStageTask) else 1)
+                stage.pop_task()
                 # refresh_retry_max_tokens(stage, task)
                 await stage.force_accept(task, self.manager)
                 log_running_tasks(
@@ -396,14 +434,55 @@ class AsyncPipelineExecutor:
             stage.clear_tasks()
 
         if stages:
-            for ctx in ctxs:
-                stages[0].enqueue(Task(ctx=ctx, stage_index=0))
+            initial_tasks = [
+                Task(ctx=ctx, stage_index=0)
+                for ctx in ctxs
+            ]
+
+            if isinstance(stages[0], BlockStage):
+                # The source dataset is partitioned into its initial
+                # parent blocks. Downstream stages can then preserve or
+                # reform these groups according to their policy.
+                for start in range(
+                    0, len(initial_tasks), stages[0].block_size
+                ):
+                    stages[0].enqueue_group(
+                        initial_tasks[
+                            start:start + stages[0].block_size
+                        ]
+                    )
+            else:
+                for task in initial_tasks:
+                    stages[0].enqueue(task)
+
+            # The initial input collection is complete.
+            input_closed[0] = True
+            if isinstance(stages[0], BlockStage):
+                stages[0].flush_pending()
 
         while has_pending_work() or active:
+            close_drained_stages()
             await rebalance_stage_capacity()
             await launch_ready_tasks()
 
             if not active:
+                linger_timeouts = [
+                    timeout
+                    for stage in stages
+                    if isinstance(stage, BlockStage)
+                    for timeout in [stage.linger_timeout()]
+                    if timeout is not None
+                ]
+                if linger_timeouts:
+                    timeout = min(linger_timeouts)
+                    if timeout > 0:
+                        await asyncio.sleep(timeout)
+                    now = time.monotonic()
+                    for stage in stages:
+                        if isinstance(stage, BlockStage):
+                            stage.flush_if_linger_expired(now)
+                    continue
+
                 if has_pending_work():
                     forced = await force_launch_blocked_tasks()
                     if not forced:
@@ -414,10 +493,29 @@ class AsyncPipelineExecutor:
                     continue
                 break
 
+            linger_timeouts = [
+                timeout
+                for stage in stages
+                if isinstance(stage, BlockStage)
+                for timeout in [stage.linger_timeout()]
+                if timeout is not None
+            ]
+            wait_timeout = (
+                min(linger_timeouts) if linger_timeouts else None
+            )
+
             done, _ = await asyncio.wait(
                 set(active.keys()),
+                timeout=wait_timeout,
                 return_when=asyncio.FIRST_COMPLETED,
             )
+
+            if not done:
+                now = time.monotonic()
+                for stage in stages:
+                    if isinstance(stage, BlockStage):
+                        stage.flush_if_linger_expired(now)
+                continue
 
             for future in done:
                 stage, task = active.pop(future)
@@ -431,64 +529,83 @@ class AsyncPipelineExecutor:
                     )
                     raise
 
-                if isinstance(result, BlockResult):
-                    # A block finished its span, or split, or ended with no
-                    # live rows (controller/stage.py, Stage.run_block; design
-                    # note BLOCK_OPERATORS.md §3, §4). Its
-                    # reservation covered the block's calls only, so release
-                    # it now; each row that goes on reserves its own budget
-                    # when it's admitted again.
+                if isinstance(result, BlockStageResult):
+                    next_stage_index = task.stage_index + 1
+                    total_outputs = 0
+
+                    outgoing_tasks = []
+
+                    for parent_task, child_contexts in result.outputs:
+                        child_contexts = list(child_contexts or [])
+                        total_outputs += len(child_contexts)
+
+                        # Filtered-out inputs and join inputs with no matches
+                        # complete immediately.
+                        if not child_contexts:
+                            await finalize_block_parent(parent_task)
+                            continue
+
+                        # A one-to-one filter/map result can retain the
+                        # original parent trackers directly.
+                        if (
+                            len(child_contexts) == 1
+                            and child_contexts[0] is parent_task.ctx
+                        ):
+                            child_trackers = parent_task.trackers
+
+                        else:
+                            # Join may produce multiple outputs, or a single
+                            # newly constructed joined context. Aggregate all
+                            # descendants before finalizing the parent task.
+                            async def complete_parent(
+                                parent=parent_task
+                            ):
+                                await finalize_block_parent(parent)
+
+                            fanout_tracker = TaskFanoutTracker(
+                                pending_children=len(child_contexts),
+                                on_complete=complete_parent,
+                            )
+                            child_trackers = (fanout_tracker,)
+
+                        for child_ctx in child_contexts:
+                            child_task = Task(
+                                ctx=child_ctx,
+                                stage_index=next_stage_index,
+                                trackers=child_trackers,
+                            )
+
+                            if next_stage_index >= len(stages):
+                                out.append(child_ctx)
+                                await finalize_task(child_task)
+                            else:
+                                outgoing_tasks.append(child_task)
+
+                    if outgoing_tasks:
+                        next_stage = stages[next_stage_index]
+
+                        if (
+                            isinstance(stage, BlockStage)
+                            and isinstance(next_stage, BlockStage)
+                        ):
+                            # A completed upstream block is forwarded as
+                            # one group. The downstream stage decides
+                            # whether to preserve or reform this boundary.
+                            next_stage.enqueue_group(outgoing_tasks)
+                        else:
+                            for child_task in outgoing_tasks:
+                                next_stage.enqueue(child_task)
+
+                    record_output(stage.stage_id, total_outputs)
+
                     await stage.release_budget(budget, self.manager)
 
-                    # Passed: continue alone at the operator after the last
-                    # one the block ran, with the row's own trackers. If that
-                    # operator is a block operator (the block split, §4),
-                    # admission packs these rows into new blocks there. Their
-                    # normal priority, -(offset + op_index), queues them ahead
-                    # of rows waiting at earlier operators, so survivors move
-                    # on before new blocks form at the first one. A fresh Task
-                    # (not RetryTaskResult) keeps them out of the retry counts;
-                    # `reentry` keeps them out of the stage-input count (they
-                    # were counted when the block was admitted). If the block
-                    # ran up to the stage's last operator, the row re-enters at
-                    # op_index == len(operators), runs nothing, and leaves
-                    # through the normal stage-exit path below.
-                    for row, op_index in result.passed:
-                        stage.enqueue(Task(
-                            ctx=row.ctx,
-                            stage_index=row.stage_index,
-                            trackers=row.trackers,
-                            op_index=op_index,
-                            reentry=True,
-                        ))
-
-                    # Failed: dropped, exactly like a row whose filter
-                    # returned False in per-row Kalypso.
-                    for row in result.failed:
-                        await finalize_task(row)
-
-                    # Unanswered: re-ask once on its own, at the operator that
-                    # left it unanswered. If it was already that retry, drop
-                    # it so a row can't loop, and count the drop.
-                    for row, op_index in result.unanswered:
-                        if row.block_retry:
-                            count_dropped_unanswered(stage.operators[op_index])
-                            await finalize_task(row)
-                        else:
-                            stage.enqueue(Task(
-                                ctx=row.ctx,
-                                stage_index=row.stage_index,
-                                trackers=row.trackers,
-                                op_index=op_index,
-                                block_retry=True,
-                                reentry=True,
-                            ))
-
                     log_running_tasks(
-                        f"finish block task={task.task_id} stage={stage.stage_id} "
-                        f"rows={len(task.rows)} passed={len(result.passed)} "
-                        f"failed={len(result.failed)} unanswered={len(result.unanswered)}"
+                        f"finish block task={task.task_id} "
+                        f"stage={stage.stage_id} "
+                        f"outputs={total_outputs}"
                     )
+
                     await rebalance_stage_capacity()
                     continue
 
@@ -617,6 +734,16 @@ class AsyncPipelineExecutor:
                 )
                 await rebalance_stage_capacity()
 
+        # Attach block-boundary diagnostics without changing the
+        # existing per-stage input/output counters.
+        for stage in stages:
+            if isinstance(stage, BlockStage):
+                stage_stat.setdefault(
+                    stage.stage_id,
+                    {"input": 0, "output": 0},
+                )
+                stage_stat[stage.stage_id]["block"] = stage.diagnostics()
+
         return out, stage_stat
 
 
@@ -640,6 +767,8 @@ class BlockingExecutor:
                 try:
                     out = await task()
                     results.append(out)
+                except Exception as exc:
+                    results.append(exc)
                 finally:
                     async with capacity_cond:
                         await manager.release(task.budget)
@@ -665,5 +794,9 @@ class BlockingExecutor:
 
         for w in workers:
             w.cancel()
+
+        for result in results:
+            if isinstance(result, Exception):
+                raise result
 
         return results

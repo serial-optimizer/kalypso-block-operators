@@ -13,6 +13,7 @@ Run (unittest, not pytest; see test_block_filter.py):
     python tests/kalypso/test_query_stats.py
 """
 import asyncio
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -112,6 +113,38 @@ class QueryStatsUnitTests(unittest.TestCase):
         self.assertIsNone(op["cached_tokens"])
         self.assertIsNone(op["computed_tokens"])
         self.assertEqual(op["prompt_tokens"], 10)
+
+    def test_no_per_call_trace_by_default(self):
+        stats = query_stats.QueryStats(trace=False)
+        stats.record_call("0:SemFilter", stats.started, stats.started + 1, self.result())
+        self.assertNotIn("calls", stats.to_dict())
+
+    def test_per_call_trace_keeps_every_call(self):
+        stats = query_stats.QueryStats(trace=True)
+        t0 = stats.started
+        stats.record_call("0:SemFilter", t0 + 1.0, t0 + 2.0, self.result())
+        stats.record_call("1:SemMap", t0 + 1.5, t0 + 4.0, self.result(cached=None, finish="length"))
+        calls = stats.to_dict()["calls"]
+        self.assertEqual([c["op"] for c in calls], ["0:SemFilter", "1:SemMap"])
+        self.assertAlmostEqual(calls[1]["start"], 1.5)
+        self.assertAlmostEqual(calls[1]["end"], 4.0)
+        self.assertIsNone(calls[1]["cached_tokens"])
+        self.assertEqual(calls[1]["finish_reason"], "length")
+        # The trace and the per-operator totals describe the same calls.
+        self.assertEqual(len(calls), stats.to_dict()["total"]["requests"])
+
+    def test_trace_follows_the_environment_variable(self):
+        old = os.environ.get(query_stats.TRACE_ENV)
+        try:
+            os.environ[query_stats.TRACE_ENV] = "1"
+            self.assertIsNotNone(query_stats.QueryStats().calls)
+            os.environ[query_stats.TRACE_ENV] = "0"
+            self.assertIsNone(query_stats.QueryStats().calls)
+        finally:
+            if old is None:
+                os.environ.pop(query_stats.TRACE_ENV, None)
+            else:
+                os.environ[query_stats.TRACE_ENV] = old
 
     def test_calls_outside_a_query_are_not_recorded(self):
         executor = MeteredExecutor()

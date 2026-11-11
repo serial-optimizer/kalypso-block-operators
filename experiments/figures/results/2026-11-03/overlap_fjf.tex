@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Setting & Upstream & Downstream & Up.\ last end (s) & Down.\ first start (s) & Overlap (s) & Latency / $\sum$ windows \\
+\midrule
+fjf\_row & 1 filter & 2 join & 58.2 & 4.7 & 53.5 & 0.41 \\
+fjf\_row & 2 join & 3 filter & 96.3 & 9.2 & 87.1 & 0.41 \\
+fjf\_j10\_fixed & 1 filter & 2 join & 49.9 & 4.6 & 45.3 & 0.46 \\
+fjf\_j10\_fixed & 2 join & 3 filter & 65.3 & 31.7 & 33.6 & 0.46 \\
+fjf\_j17\_fixed & 1 filter & 2 join & 49.7 & 4.6 & 45.1 & 0.54 \\
+fjf\_j17\_fixed & 2 join & 3 filter & 62.8 & 53.5 & 9.3 & 0.54 \\
+fjf\_auto & 1 filter & 2 join & 50.0 & 4.6 & 45.4 & 0.46 \\
+fjf\_auto & 2 join & 3 filter & 65.5 & 31.7 & 33.8 & 0.46 \\
+\bottomrule
+\end{tabular}

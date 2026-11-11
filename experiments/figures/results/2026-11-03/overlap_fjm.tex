@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lllrrrr@{}}
+\toprule
+Setting & Upstream & Downstream & Up.\ last end (s) & Down.\ first start (s) & Overlap (s) & Latency / $\sum$ windows \\
+\midrule
+fjm\_row & 1 filter & 2 join & 40.3 & 4.6 & 35.7 & 0.47 \\
+fjm\_row & 2 join & 3 map & 185.1 & 8.2 & 176.9 & 0.47 \\
+fjm\_j5\_fixed & 1 filter & 2 join & 48.5 & 4.6 & 43.9 & 0.48 \\
+fjm\_j5\_fixed & 2 join & 3 map & 126.1 & 14.6 & 111.5 & 0.48 \\
+fjm\_j10\_fixed & 1 filter & 2 join & 48.6 & 4.6 & 44.0 & 0.54 \\
+fjm\_j10\_fixed & 2 join & 3 map & 103.7 & 31.7 & 72.0 & 0.54 \\
+fjm\_j17\_fixed & 1 filter & 2 join & 49.7 & 4.6 & 45.1 & 0.73 \\
+fjm\_j17\_fixed & 2 join & 3 map & 63.5 & 53.5 & 10.0 & 0.73 \\
+fjm\_auto & 1 filter & 2 join & 48.6 & 4.6 & 44.1 & 0.54 \\
+fjm\_auto & 2 join & 3 map & 103.7 & 31.7 & 71.9 & 0.54 \\
+\bottomrule
+\end{tabular}

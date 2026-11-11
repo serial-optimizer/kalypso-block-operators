@@ -10,7 +10,8 @@ Each folder holds its script(s) and the results it produced under
 | [`engine_profile/`](engine_profile/) | Prefill time against prompt length, prefill under concurrency, decode step time against batch size and context; `fit_cost.py` fits the cost model (`results/cost_model.json`) | Sec. 4.1-4.2 |
 | [`sweep_m3/`](sweep_m3/) | **Main in-engine sweep**: filter, map and join alone and in pipelines through Kalypso, per row and in blocks, 3 repeats (`results/2026-11-03_full/summary.md`). Auto mode on the same workloads: `results/2026-11-03_auto/` | Sec. 3, 7 |
 | [`prediction_check/`](prediction_check/) | Cost model against the measured latencies (`--cache-aware` for the cached-prefix prefill) | Sec. 4.6 |
-| [`trummer/`](trummer/) | Trummer's block-join cost model (arXiv:2510.08489) on our join | Sec. 6 |
+| [`trummer/`](trummer/) | Trummer's block-join cost model (arXiv:2510.08489) on our join (one-page summary of the model in `notes/`) | Sec. 6 |
+| [`figures/`](figures/) | Operator activity windows, overlap, calls in flight and block occupancy from the sweeps' per-query stats; per-call timelines with `KALYPSO_TRACE_CALLS=1` | Sec. 3 |
 | [`smoke_m2/`](smoke_m2/) | One run per block setting on small inputs: does each run end to end, reuse the prefix cache and pipeline; two KV cache sizes | Sec. 1 (KV size) |
 | [`batching/`](batching/) | Block vs per row sent straight to vLLM, without Kalypso's scheduler (11-01); inputs to the prediction check's outside-engine rows | - |
 | [`rq1_block_filter/`](rq1_block_filter/) | Labelled restaurant-review generator used for the reviews workload | - |

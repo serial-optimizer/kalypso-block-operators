@@ -187,7 +187,9 @@ Admission cuts a block, from the end, until its largest call fits
 made it, per query: calls, prompt / cached / computed / output tokens, and
 each operator's first start and last end (overlap = pipelining). Returned in
 the query response under `"stats"`, together with operator counters and the
-block decision log.
+block decision log. With `KALYPSO_TRACE_CALLS=1` in the server's environment the
+stats also list every call (operator, start, end, tokens) under `"calls"`;
+`experiments/figures/plot_activity.py` draws them.
 
 ## §10 Auto block size
 

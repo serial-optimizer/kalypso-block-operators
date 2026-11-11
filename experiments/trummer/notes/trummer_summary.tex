@@ -1,0 +1,60 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,enumitem}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}
+\pagestyle{empty}
+
+\begin{document}
+{\large\textbf{Summary of Trummer's Semantic Join Cost Model and Its Inputs}}
+
+\textbf{Source.} I.~Trummer, \emph{Implementing Semantic Join Operators Efficiently}, arXiv:2510.08489, 2025.
+
+\textbf{Setting.} Join $R_1 \bowtie_j R_2$ under a natural-language predicate $j$. The baseline \emph{tuple join} makes one call per pair and costs $r_1 r_2 (p + s_1 + s_2 + g)$. The \emph{block join} places $b_1$ rows of $R_1$ and $b_2$ rows of $R_2$ in one prompt, numbered, and asks for matching index pairs \texttt{x,y} separated by semicolons, ending with \texttt{Finished}. A missing \texttt{Finished} marks an \emph{overflow} (output truncated by the token limit). Cost is measured in tokens (API fees), not time.
+
+\textbf{Inputs.}\\[2pt]
+\begin{tabular}{@{}l p{0.42\linewidth} p{0.38\linewidth}@{}}
+\toprule
+Symbol & Meaning & Where we get it \\
+\midrule
+$r_1, r_2$ & rows per table & dataset subset (Venkat) \\
+$s_1, s_2$ & avg.\ tokens per row in each table & tokenizer over dataset (Venkat) \\
+$s_3$ & tokens per output index pair & tokenize the output format (incl.\ separators) \\
+$\sigma$ & join selectivity (fraction of pairs that match) & labels / sample, or adaptive (below) \\
+$g$ & cost of a generated token relative to a read token & API pricing (no direct analogue locally) \\
+$p$ & fixed prompt tokens (instruction, predicate) & tokenize our block-join template \\
+$t$ & token budget per call \emph{after subtracting} $p$ & context window $-\,p$, or lower for accuracy \\
+$b_1, b_2$ & rows per block from $R_1, R_2$ (our $k, j$) & \textbf{decision variables} \\
+\bottomrule
+\end{tabular}
+
+\textbf{Model.} Tokens per call are $p + b_1 s_1 + b_2 s_2 + b_1 b_2 \sigma s_3$, with expected output $b_1 b_2 \sigma s_3$. There are $(r_1/b_1)(r_2/b_2)$ calls, so total cost is
+\[
+c(b_1,b_2)=\frac{r_1 r_2}{b_1 b_2}\bigl(p + b_1 s_1 + b_2 s_2 + b_1 b_2\,\sigma s_3\,g\bigr),
+\qquad\text{s.t.}\quad b_1 s_1 + b_2 s_2 + b_1 b_2 \sigma s_3 \le t .
+\]
+
+\textbf{Results.}
+\begin{enumerate}
+\item \emph{Fill the budget} (Thm.~5.2): the optimum lies on the constraint boundary, giving $b_2(b_1) = (t - b_1 s_1)/(s_2 + b_1 s_3 \sigma)$ (Lemma~5.4).
+\item \emph{Optimal split} (Thm.~5.6): $b_1^* = \bigl(-s_1 s_2 + \sqrt{s_1^2 s_2^2 + s_1 s_2 s_3 \sigma t}\,\bigr)/(s_1 s_3 \sigma)$, then $b_2^* = b_2(b_1^*)$. Worked example: $s_1{=}10, s_2{=}2, s_3{=}\sigma{=}1, t{=}100$ gives $(b_1,b_2)=(3,14)$, which I verified numerically.
+\item \emph{Selectivity} (Lemma~6.2): $b_1^*$ decreases as $\sigma$ grows, since more output space must be reserved.
+\item \emph{Adaptive join} (Alg.~3): start with an optimistic estimate $e<\sigma$; on overflow set $e \leftarrow \alpha e$ and rerun. Cost is within $\alpha g$ of optimal asymptotically (Thm.~6.6). The paper uses $\alpha=4$.
+\end{enumerate}
+
+\textbf{Observations relevant to our project.}
+\begin{itemize}
+\item $b_1^*$ does not depend on $p$, $g$, or $r_1, r_2$. Total output $r_1 r_2 \sigma s_3$ is fixed regardless of blocking, so $g$ only adds a constant. Under token cost, blocking saves \emph{input} tokens only.
+\item Our proposal's filter bound (Eq.~2) includes $p$ in $t$; Trummer's $t$ excludes it. We should pick one convention before the M2 calculator.
+\item With a long left side ($s_1 \gg s_2$, e.g.\ ContractNLI contracts of $\approx$2{,}100 tokens) the formula gives $b_1^*$ near 1, favoring our $1\times j$ shape.
+\end{itemize}
+
+\textbf{Where the model may not hold under local vLLM (the question for M2--M4).}
+\begin{itemize}
+\item \emph{Time, not tokens.} Prefill is parallel across tokens but decode is sequential, so output tokens cost far more \emph{time} per token than $g$ suggests. Block filters decode $B$ verdicts, while the tuple-at-a-time baseline decodes one token per request.
+\item \emph{Concurrency.} The paper runs calls sequentially (and notes LOTUS is faster in time through parallelism). vLLM batches many requests, so fewer, larger calls can lose GPU utilization.
+\item \emph{Prefix caching.} The model charges every input token on every call. Kalypso's prefix cache makes repeated prefixes nearly free, which shrinks the baseline's real cost.
+\item \emph{Memory and accuracy.} Large blocks need large KV reservations, which reduces concurrency. The paper sets $t=2{,}000$ (below GPT-4's limit) because accuracy degrades with prompt size; a 3B model likely needs a tighter $t$.
+\item \emph{Overflow cost.} Algorithm~2 discards the whole join on overflow. Our design re-asks only the failed block, so adaptation is cheaper.
+\end{itemize}
+\end{document}

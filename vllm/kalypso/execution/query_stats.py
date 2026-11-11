@@ -27,12 +27,26 @@ Two context variables:
 outside a stage (e.g. `BlockingExecutor` for sem_agg/topk) is recorded under
 "unlabeled".
 
+Per-call trace (opt-in). The totals above cannot show how many calls of an
+operator were running at each moment, which the overlap timeline needs
+(experiments/figures/plot_activity.py). With KALYPSO_TRACE_CALLS=1 in the
+server's environment, every call is also kept as one entry (operator, start,
+end, tokens, finish reason) and returned under "calls". Off by default: a
+query's response and its "[query] stats=" log line stay the same size.
+
 Nothing here changes what Kalypso executes: it only records.
 """
 import contextvars
+import os
 import time
 
 UNLABELED = "unlabeled"
+TRACE_ENV = "KALYPSO_TRACE_CALLS"
+
+
+def trace_enabled():
+    """True when the server runs with KALYPSO_TRACE_CALLS set to 1/true/yes."""
+    return os.environ.get(TRACE_ENV, "").strip().lower() in ("1", "true", "yes")
 
 _CURRENT_QUERY = contextvars.ContextVar("kalypso_query_stats", default=None)
 _CURRENT_OP = contextvars.ContextVar("kalypso_current_op", default=UNLABELED)
@@ -87,10 +101,14 @@ class OpStats:
 class QueryStats:
     """Everything measured for one query. Created by `start_query`."""
 
-    def __init__(self):
+    def __init__(self, trace=None):
         self.started = time.monotonic()
         self.ops = {}          # op label -> OpStats, in first-call order
         self.counters = {}     # operator-specific counters, e.g. block filter
+        # One entry per call when tracing (module docstring), else None.
+        if trace is None:
+            trace = trace_enabled()
+        self.calls = [] if trace else None
 
     def record_call(self, label, started, ended, result):
         """Record one finished LLM call. `started`/`ended` are monotonic times;
@@ -108,6 +126,16 @@ class QueryStats:
         start, end = started - self.started, ended - self.started
         stats.first_start = start if stats.first_start is None else min(stats.first_start, start)
         stats.last_end = end if stats.last_end is None else max(stats.last_end, end)
+        if self.calls is not None:
+            self.calls.append({
+                "op": label,
+                "start": round(start, 4),
+                "end": round(end, 4),
+                "prompt_tokens": result.prompt_tokens,
+                "cached_tokens": result.cached_tokens,
+                "completion_tokens": result.completion_tokens,
+                "finish_reason": result.finish_reason,
+            })
 
     def to_dict(self):
         ops = {label: stats.to_dict() for label, stats in self.ops.items()}
@@ -124,12 +152,16 @@ class QueryStats:
         # first_start/last_end of the total aren't meaningful as a sum.
         totals.pop("first_start")
         totals.pop("last_end")
-        return {
+        out = {
             "elapsed_seconds": round(time.monotonic() - self.started, 4),
             "total": totals,
             "ops": ops,
             "counters": self.counters,
         }
+        if self.calls is not None:
+            # In the order calls finished; sort by "start" for a timeline.
+            out["calls"] = list(self.calls)
+        return out
 
 
 def start_query():

@@ -9,6 +9,7 @@ Each folder holds its script(s) and the results it produced under
 |---|---|---|
 | [`engine_profile/`](engine_profile/) | Prefill time against prompt length, prefill under concurrency, decode step time against batch size and context; `fit_cost.py` fits the cost model (`results/cost_model.json`) | Sec. 4.1-4.2 |
 | [`sweep_m3/`](sweep_m3/) | **Main in-engine sweep**: filter, map and join alone and in pipelines through Kalypso, per row and in blocks, 3 repeats (`results/2026-11-03_full/summary.md`). Auto mode on the same workloads: `results/2026-11-03_auto/` | Sec. 3, 7 |
+| [`accuracy/`](accuracy/) | Accuracy against labels (MEDEC error flag and erroneous sentence; ContractNLI official entailment labels), per row vs blocks. Scores a sweep's saved replies: `sweep_m3/results/2026-11-03_full/accuracy_m3.md` | - |
 | [`prediction_check/`](prediction_check/) | Cost model against the measured latencies (`--cache-aware` for the cached-prefix prefill) | Sec. 4.6 |
 | [`trummer/`](trummer/) | Trummer's block-join cost model (arXiv:2510.08489) on our join | Sec. 6 |
 | [`smoke_m2/`](smoke_m2/) | One run per block setting on small inputs: does each run end to end, reuse the prefix cache and pipeline; two KV cache sizes | Sec. 1 (KV size) |
@@ -62,6 +63,7 @@ python experiments/engine_profile/fit_cost.py <prefill results dir> <decode resu
 python experiments/sweep_m3/run_sweep.py --prepare          # builds medec/sweep_m3/
 python experiments/sweep_m3/run_sweep.py --model Qwen/Qwen3-4B --repeats 3 --kv-tokens 50736
 python experiments/sweep_m3/analyze.py experiments/sweep_m3/results/<run>
+python experiments/accuracy/run_accuracy.py --score experiments/sweep_m3/results/2026-11-03_full --m3
 
 python experiments/prediction_check/predict.py --cache-aware \
     --sweep experiments/sweep_m3/results/2026-11-03_full

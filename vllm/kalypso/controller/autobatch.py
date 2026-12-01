@@ -44,7 +44,9 @@ work.
 """
 from __future__ import annotations
 
+import json
 import math
+import os
 from statistics import mean
 
 from vllm.kalypso.sem_ops.base import OpName
@@ -53,6 +55,17 @@ from vllm.kalypso.sem_ops.base import OpName
 # the Metal backend (experiments/engine_profile). Hardware- and model-specific.
 P0, P1, P2 = 0.069, 8.85e-4, 1.06e-7          # seconds, per token, per token^2
 STEP_1, STEP_N, STEP_PER_SEQ = 0.0276, 0.0730, 0.0004   # seconds
+
+# Another machine's fit: set KALYPSO_COST_MODEL to a cost_model.json written
+# by experiments/engine_profile/fit_cost.py. It is read once, at import
+# (server start). Unset, the built-in constants above are used.
+COST_MODEL_SOURCE = "built in (Apple M2 Max, Qwen3-4B)"
+if os.environ.get("KALYPSO_COST_MODEL"):
+    with open(os.environ["KALYPSO_COST_MODEL"]) as _f:
+        _fit = json.load(_f)
+    P0, P1, P2 = (_fit["prefill"][k] for k in ("p0", "p1", "p2"))
+    STEP_1, STEP_N, STEP_PER_SEQ = (_fit["step_ms"][k] / 1000 for k in ("s1", "sN", "n"))
+    COST_MODEL_SOURCE = os.environ["KALYPSO_COST_MODEL"]
 MAX_SEQS = 256                                  # vLLM's default max_num_seqs
 
 AUTO_JOIN_J = 10
@@ -176,7 +189,7 @@ def resolve(logical_ops, ctxs, token_length, max_block_tokens, system_tokens=0,
                     predicted[cand] = predict_block(rows, instruction, row_tokens, cand, reply)
             best = min(predicted, key=predicted.get)
             k = best if best > 1 else None
-            decision.update(k=best, reason="cost_model", rows=rows,
+            decision.update(k=best, reason="cost_model", cost_model=COST_MODEL_SOURCE, rows=rows,
                             instruction_tokens=round(instruction), row_tokens=round(row_tokens),
                             predicted_s={str(c): round(t, 2) for c, t in predicted.items()})
         else:

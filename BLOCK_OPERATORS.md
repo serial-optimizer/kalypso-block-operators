@@ -214,8 +214,13 @@ pipeline order and the first rule that applies decides:
 The cost model predicts prefill from computed and cached prompt tokens and
 decode from reply length and the number of sequences decoding together; its
 constants come from `experiments/engine_profile/` and are specific to one
-machine and model. Every decision, with its reason and predicted latencies,
-is returned in the query stats under `counters.auto_block_size`. Accuracy is
+machine and model. For another machine or model, run
+`experiments/engine_profile/profile_engine.py` and `fit_cost.py` there and
+start the server with `KALYPSO_COST_MODEL=<path to cost_model.json>`; unset,
+the built-in Apple M2 Max fit is used. The keep-or-split cost rule (§4)
+still uses the built-in prefill constants. Every decision, with its reason,
+predicted latencies and the fit it used (`cost_model`), is returned in the
+query stats under `counters.auto_block_size`. Accuracy is
 not modelled: `auto_max_k` caps k by hand. The derivation and the
 validation are in `report/milestone3_report.pdf`, Sections 4, 5 and 7.
 

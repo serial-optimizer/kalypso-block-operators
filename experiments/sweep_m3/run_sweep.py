@@ -19,7 +19,11 @@ Pipelines (10 contracts x 17 hypotheses):
 Settings ending in _row are Kalypso's default per-row execution (its layout and parse);
 _strict is per row with strict_parse + condition_first (BLOCK_OPERATORS.md §11);
 _bN is blocks of N; fixed pipelines continue blocks (reform=never) after a
-per-row filter.
+per-row filter. fjf_jN_always / fjf_jN_cost re-form the blocks after the join
+instead (reform=always, or the cost rule); run them with --only.
+
+Every run also records peak_kv, the highest vllm:kv_cache_usage_perc (share
+of the KV cache) seen while it ran (runs from 2026-12-01 on).
 
 Usage:
     python experiments/sweep_m3/run_sweep.py --prepare
@@ -30,9 +34,12 @@ import argparse
 import csv
 import json
 import sys
+import threading
 import time
 from datetime import datetime
 from pathlib import Path
+
+import requests
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -40,6 +47,25 @@ sys.path.insert(0, str(REPO / "experiments/smoke_m2"))
 import run_smoke as smoke  # noqa: E402  (post, summarize, scenarios)
 
 scenarios = smoke.scenarios
+
+
+class KVSampler(threading.Thread):
+    """Peak vllm:kv_cache_usage_perc (0-1) during a run, polled every 0.2 s
+    (the same sampler as experiments/batching/ops_bench.py)."""
+
+    def __init__(self, base):
+        super().__init__(daemon=True)
+        self.base, self.peak, self.stop = base, 0.0, threading.Event()
+
+    def run(self):
+        while not self.stop.is_set():
+            try:
+                for line in requests.get(self.base + "/metrics", timeout=2).text.splitlines():
+                    if line.startswith("vllm:kv_cache_usage_perc"):
+                        self.peak = max(self.peak, float(line.split()[-1]))
+            except requests.RequestException:
+                pass
+            self.stop.wait(0.2)
 DATA = REPO / "medec/sweep_m3"
 MEDEC_FULL = REPO / "medec/medec/MEDEC-TrainingSet-1000.csv"
 MEDEC64 = DATA / "medec64.csv"
@@ -122,6 +148,13 @@ def settings():
     for j in (10, 17):
         s[f"fjf_j{j}_fixed"] = (CONTRACTS, [filt(cf), join(block_size=j, **NEVER),
                                             filt(CNLI_SECOND_FILTER, block_size=j, **NEVER)])
+    # Keep against re-form after the join: "always" re-packs the join's live
+    # rows into new blocks of j; "cost" lets controller/strategy.py decide.
+    for j in (10, 17):
+        for policy in ("always", "cost"):
+            s[f"fjf_j{j}_{policy}"] = (CONTRACTS, [
+                filt(cf), join(block_size=j, reform=policy),
+                filt(CNLI_SECOND_FILTER, block_size=j, reform=policy)])
     # block_size "auto" (controller/autobatch.py) on every operator; the
     # rest of each query as above. Run with --only.
     AUTO = {"block_size": "auto"}
@@ -155,7 +188,8 @@ def main():
         return prepare()
     base = f"http://localhost:{a.port}"
     all_settings = settings()
-    names = a.only.split(",") if a.only else [n for n in all_settings if not n.endswith("_auto")]
+    names = a.only.split(",") if a.only else [
+        n for n in all_settings if not n.endswith(("_auto", "_always", "_cost"))]
     out = Path(a.out) if a.out else HERE / "results" / datetime.now().strftime("%Y-%m-%d_%H%M")
     out.mkdir(parents=True, exist_ok=True)
     skip = set(filter(None, a.skip_first.split(",")))
@@ -171,6 +205,8 @@ def main():
                 continue
             data, ops = all_settings[name]
             smoke.post(base, "/reset_prefix_cache")
+            sampler = KVSampler(base)
+            sampler.start()
             start = time.perf_counter()
             try:
                 result = smoke.post(base, "/v1/semantic/query",
@@ -179,7 +215,11 @@ def main():
                 (out / f"{name}.r{rep}.json").write_text(json.dumps(result, indent=1))
             except Exception as error:  # one failing setting is a finding; keep going
                 line = {"setting": name, "error": str(error)[:2000]}
-            line.update(repeat=rep, kv_tokens=a.kv_tokens, at=datetime.now().isoformat(timespec="seconds"))
+            finally:
+                sampler.stop.set()
+                sampler.join()
+            line.update(repeat=rep, kv_tokens=a.kv_tokens, peak_kv=round(sampler.peak, 4),
+                        at=datetime.now().isoformat(timespec="seconds"))
             log.write(json.dumps(line) + "\n")
             log.flush()
             print(f"r{rep} {name}: " + (f"FAILED {line['error'][:200]}" if "error" in line else

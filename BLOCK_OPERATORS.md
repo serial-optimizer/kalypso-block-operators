@@ -104,8 +104,23 @@ fixed at 50,736 tokens, prefix cache reset before every run, 3 repeats
 - The KV cache size moves results (27 % on the per-row ContractNLI
   pipeline between a 19K- and a 46K-token cache); report it with every
   number.
-- **Blocks change answers**: agreement with per row is 0.67-0.79 for the
-  join and lower for filters and maps. All claims here are about latency.
+- **Blocks hold more KV cache**: peak KV is 3-9x that of per row (MEDEC
+  filter 0.055 vs 0.48 of the cache at k = 8; map 0.083 vs 0.55; join 0.14
+  for pairs vs 0.56 at j = 10; filter -> join -> filter 0.19 vs 0.58-0.70).
+  Results: `experiments/sweep_m3/results/2026-12-01_memory/` and
+  `2026-12-01_reform/`.
+- **Re-forming after a 1 x j join did not pay** (§4): 10-11 % slower than
+  keeping the blocks, 4.9-5.4K more computed prompt tokens, and peak KV only
+  2-7 % lower, because the rows that die are short hypotheses while the
+  contract is live in every block. The cost rule kept every block.
+- **Blocks change answers.** Against labels
+  (`experiments/sweep_m3/results/2026-11-03_full/accuracy_m3.md`), join F1
+  is 0.71 per pair and 0.65-0.68 for 1 x j blocks, with recall falling as j
+  grows (accepting every pair scores 0.66); MEDEC block filters mostly gave
+  a whole block the same answer; block maps found the erroneous sentence
+  more often than per row (0.70-0.82 vs 0.18-0.20). Agreement with per row
+  is 0.67-0.79 for the join and lower for filters and maps. A faster block
+  setting is a different result, not the same result sooner.
 
 ## §3 Fixed blocks across operators
 

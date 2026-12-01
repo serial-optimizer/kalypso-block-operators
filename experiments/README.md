@@ -1,6 +1,7 @@
 # Experiments
 
-The measurements behind [`report/milestone3_report.pdf`](../report/milestone3_report.pdf).
+The measurements behind [`report/milestone3_report.pdf`](../report/milestone3_report.pdf),
+and the later accuracy, peak-memory and keep vs re-form results.
 Each folder holds its script(s) and the results it produced under
 `results/<date>_<time>/`. The block operators themselves are described in
 [`BLOCK_OPERATORS.md`](../BLOCK_OPERATORS.md).
@@ -48,11 +49,14 @@ download it into `medec/` at the repo root (git-ignored) and unzip there:
 
 ```bash
 uvx gdown --folder https://drive.google.com/drive/folders/1N2UvdBGyHPgq5FjdA_FDtCegItCdC8pd -O medec
-cd medec && unzip medec.zip && unzip contract-nli.zip
+cd medec && unzip contract-nli.zip && unzip "old_data(medec,fever)/medec.zip"
 ```
 
 The scripts expect `medec/medec/MEDEC-TrainingSet-1000.csv` and
-`medec/contract-nli/hypotheses`.
+`medec/contract-nli/hypotheses`. The Drive folder was reorganized in
+December 2026: the MEDEC file behind every result here is
+`old_data(medec,fever)/medec.zip`; `medec_new.zip` at the top level is a
+different file that these results did not use.
 
 ## Reproducing the report's numbers
 

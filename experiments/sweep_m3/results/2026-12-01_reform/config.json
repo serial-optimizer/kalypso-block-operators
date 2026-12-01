@@ -1,0 +1,222 @@
+{
+ "model": "Qwen/Qwen3-4B",
+ "kv_tokens": 50736,
+ "repeats": 3,
+ "names": [
+  "fjf_row",
+  "fjf_j10_fixed",
+  "fjf_j10_always",
+  "fjf_j10_cost",
+  "fjf_j17_fixed",
+  "fjf_j17_always",
+  "fjf_j17_cost"
+ ],
+ "settings": {
+  "fjf_row": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128
+     }
+    }
+   ]
+  },
+  "fjf_j10_fixed": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses",
+      "block_size": 10,
+      "reform": "never"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128,
+      "block_size": 10,
+      "reform": "never"
+     }
+    }
+   ]
+  },
+  "fjf_j10_always": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses",
+      "block_size": 10,
+      "reform": "always"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128,
+      "block_size": 10,
+      "reform": "always"
+     }
+    }
+   ]
+  },
+  "fjf_j10_cost": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses",
+      "block_size": 10,
+      "reform": "cost"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128,
+      "block_size": 10,
+      "reform": "cost"
+     }
+    }
+   ]
+  },
+  "fjf_j17_fixed": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses",
+      "block_size": 17,
+      "reform": "never"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128,
+      "block_size": 17,
+      "reform": "never"
+     }
+    }
+   ]
+  },
+  "fjf_j17_always": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses",
+      "block_size": 17,
+      "reform": "always"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128,
+      "block_size": 17,
+      "reform": "always"
+     }
+    }
+   ]
+  },
+  "fjf_j17_cost": {
+   "data": "/Users/fshivansh/kalypso-private/vllm/kalypso/benchmark/sample_data/contract-nli/contracts",
+   "ops": [
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Is this document a valid contract or agreement text with enough substantive clauses to evaluate confidentiality obligations?",
+      "max_tokens": 128
+     }
+    },
+    {
+     "op": "join",
+     "args": {
+      "instruction": "Given the contract and hypothesis, does the contract entail the hypothesis? Answer true only if the contract clearly supports the hypothesis.",
+      "right_table": "/Users/fshivansh/kalypso-private/medec/contract-nli/hypotheses",
+      "block_size": 17,
+      "reform": "cost"
+     }
+    },
+    {
+     "op": "sem_filter",
+     "args": {
+      "prompt": "Does the hypothesis concern how the receiving party may use or share the confidential information (rather than what counts as confidential)?",
+      "max_tokens": 128,
+      "block_size": 17,
+      "reform": "cost"
+     }
+    }
+   ]
+  }
+ }
+}

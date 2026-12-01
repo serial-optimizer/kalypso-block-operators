@@ -8,7 +8,7 @@ Each folder holds its script(s) and the results it produced under
 | Folder | What it measures | Report |
 |---|---|---|
 | [`engine_profile/`](engine_profile/) | Prefill time against prompt length, prefill under concurrency, decode step time against batch size and context; `fit_cost.py` fits the cost model (`results/cost_model.json`) | Sec. 4.1-4.2 |
-| [`sweep_m3/`](sweep_m3/) | **Main in-engine sweep**: filter, map and join alone and in pipelines through Kalypso, per row and in blocks, 3 repeats (`results/2026-11-03_full/summary.md`). Auto mode on the same workloads: `results/2026-11-03_auto/` | Sec. 3, 7 |
+| [`sweep_m3/`](sweep_m3/) | **Main in-engine sweep**: filter, map and join alone and in pipelines through Kalypso, per row and in blocks, 3 repeats (`results/2026-11-03_full/summary.md`). Auto mode on the same workloads: `results/2026-11-03_auto/`. Keep vs re-form after the join, with peak KV: `results/2026-12-01_reform/`; peak KV of each operator per row and in blocks: `results/2026-12-01_memory/` (each with a `summary.md`) | Sec. 3, 7 (M3 sweep and auto) |
 | [`accuracy/`](accuracy/) | Accuracy against labels (MEDEC error flag and erroneous sentence; ContractNLI official entailment labels), per row vs blocks. Scores a sweep's saved replies: `sweep_m3/results/2026-11-03_full/accuracy_m3.md` | - |
 | [`prediction_check/`](prediction_check/) | Cost model against the measured latencies (`--cache-aware` for the cached-prefix prefill) | Sec. 4.6 |
 | [`trummer/`](trummer/) | Trummer's block-join cost model (arXiv:2510.08489) on our join | Sec. 6 |
@@ -64,6 +64,13 @@ python experiments/sweep_m3/run_sweep.py --prepare          # builds medec/sweep
 python experiments/sweep_m3/run_sweep.py --model Qwen/Qwen3-4B --repeats 3 --kv-tokens 50736
 python experiments/sweep_m3/analyze.py experiments/sweep_m3/results/<run>
 python experiments/accuracy/run_accuracy.py --score experiments/sweep_m3/results/2026-11-03_full --m3
+
+# keep vs re-form after the join, and peak KV of each operator (2026-12-01)
+python experiments/sweep_m3/run_sweep.py --model Qwen/Qwen3-4B --repeats 3 --kv-tokens 50736 \
+    --only fjf_row,fjf_j10_fixed,fjf_j10_always,fjf_j10_cost,fjf_j17_fixed,fjf_j17_always,fjf_j17_cost
+python experiments/sweep_m3/run_sweep.py --model Qwen/Qwen3-4B --repeats 3 --kv-tokens 50736 \
+    --only medec_filter_strict,medec_filter_b8,medec_map_strict,medec_map_b8,join_pair,join_j10
+python experiments/sweep_m3/analyze_reform_memory.py experiments/sweep_m3/results/<run>
 
 python experiments/prediction_check/predict.py --cache-aware \
     --sweep experiments/sweep_m3/results/2026-11-03_full

@@ -12,11 +12,11 @@
 \section{Reproducing the results}
 \begin{small}
 \begin{verbatim}
+git clone -b venkat-l4 https://github.com/\
+  serial-optimizer/kalypso-block-operators
 python experiments/prepare_data.py   # inputs
 python -m pytest tests/block ...     # 55 CPU tests
-export KALYPSO_GPU=L4 KALYPSO_RESULTS=results_l4 \
-  KALYPSO_REPORT=report_l4
-python experiments/run.py --smoke    # one GPU
+python experiments/run.py --smoke    # one L4
 python experiments/run.py --wave core core2 \
   isolated selectivity selectivity2 fanout \
   linger linger2 ordering ordering2 recovery \
@@ -24,11 +24,13 @@ python experiments/run.py --wave core core2 \
 python experiments/analyze.py && \
   python experiments/figures.py && \
   python experiments/tables.py
+python experiments/cost_model.py
 python experiments/latency_model.py
 python experiments/compare_hw.py  # L40S vs L4
+python experiments/build_report.py
 \end{verbatim}
 \end{small}
-Raw L4 results (every call's trace) are in \code{experiments/results\_l4/<wave>/runs.jsonl}, the L40S results in \code{experiments/results/}; \code{summary.csv} has one row per setting. \code{--resume} skips runs already saved, so an interrupted launch can be continued.
+Everything is on the \code{venkat-l4} branch, and every script defaults to the L4. \code{prepare\_data.py} needs the MEDEC and ContractNLI downloads described in the branch's README. Raw L4 results (every call's trace) are in \code{experiments/results\_l4/<group>/runs.jsonl.gz}, the L40S runs used in Section~\ref{sec:hardware} in \code{experiments/results/}; \code{summary.json} has one row per setting. \code{--resume} skips runs already saved, so an interrupted launch can be continued.
 
 \section{Team contributions}
-\small All members contributed to the proposal. This final implementation, the experiment harness and the L40S report were completed on the \code{block-ops-v2} branch, and this L4 edition on \code{block-ops-l4}, by Shri Venkatakrishnan Vasudevan, building on the team's earlier milestones (Shivansh Chhawri: block operator design and the Milestone~3 study; Yash Pathak: measurement harness and block join prototypes; Romasha Guin: prompt templates and accuracy scoring; Justin Ly: Trummer cost-model calculator and figures).
+\small All members contributed to the proposal. This implementation, the experiment harness and this report (branch \code{venkat-l4}) were completed by Shri Venkatakrishnan Vasudevan, building on the team's earlier milestones (Shivansh Chhawri: block operator design and the Milestone~3 study; Yash Pathak: measurement harness and block join prototypes; Romasha Guin: prompt templates and accuracy scoring; Justin Ly: Trummer cost-model calculator and figures).

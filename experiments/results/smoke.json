@@ -1,0 +1,117 @@
+{
+ "startup_sec": 150.13972353935242,
+ "kv": {
+  "running": 0,
+  "waiting": 0,
+  "kv_cache_usage": 0.0,
+  "is_stuck": false
+ },
+ "smoke_rowwise": {
+  "ok": true,
+  "error": null,
+  "latency_sec": 0.6980025768280029,
+  "metrics": {
+   "requests": 16.0,
+   "prompt_tokens": 8478.0,
+   "generation_tokens": 32.0,
+   "prefix_cache_queries": 8478.0,
+   "prefix_cache_hits": 720.0,
+   "prefix_cache_hit_rate": 0.08492569002123142
+  },
+  "num_output_rows": 16,
+  "summary": null
+ },
+ "smoke_block4": {
+  "ok": true,
+  "error": null,
+  "latency_sec": 1.1713697910308838,
+  "metrics": {
+   "requests": 4.0,
+   "prompt_tokens": 6666.0,
+   "generation_tokens": 108.0,
+   "prefix_cache_queries": 6666.0,
+   "prefix_cache_hits": 192.0,
+   "prefix_cache_hit_rate": 0.0288028802880288
+  },
+  "num_output_rows": 1,
+  "summary": {
+   "llm_calls": 4,
+   "recovery_calls": 0,
+   "prompt_tokens": 6666,
+   "cached_tokens": 192,
+   "completion_tokens": 108,
+   "by_op": {
+    "0:sem_filter": {
+     "calls": 4,
+     "recovery_calls": 0,
+     "prompt_tokens": 6666,
+     "cached_tokens": 192,
+     "completion_tokens": 108,
+     "rows": 16,
+     "live_rows": 16,
+     "problems": {},
+     "mean_occupancy": 1.0
+    }
+   },
+   "first_input": {
+    "0": 0.008724767000018119
+   },
+   "first_output": {
+    "0": 1.1413677259999986
+   },
+   "last_output": {
+    "0": 1.1413677259999986
+   },
+   "counters": {
+    "flush.0.size": 4
+   }
+  }
+ },
+ "smoke_block4_text": {
+  "ok": true,
+  "error": null,
+  "latency_sec": 0.54058837890625,
+  "metrics": {
+   "requests": 4.0,
+   "prompt_tokens": 6658.0,
+   "generation_tokens": 72.0,
+   "prefix_cache_queries": 6658.0,
+   "prefix_cache_hits": 192.0,
+   "prefix_cache_hit_rate": 0.02883748873535596
+  },
+  "num_output_rows": 3,
+  "summary": {
+   "llm_calls": 4,
+   "recovery_calls": 0,
+   "prompt_tokens": 6658,
+   "cached_tokens": 192,
+   "completion_tokens": 72,
+   "by_op": {
+    "0:sem_filter": {
+     "calls": 4,
+     "recovery_calls": 0,
+     "prompt_tokens": 6658,
+     "cached_tokens": 192,
+     "completion_tokens": 72,
+     "rows": 16,
+     "live_rows": 16,
+     "problems": {},
+     "mean_occupancy": 1.0
+    }
+   },
+   "first_input": {
+    "0": 0.01260700999998221
+   },
+   "first_output": {
+    "0": 0.49846520599999167
+   },
+   "last_output": {
+    "0": 0.5366931829999828
+   },
+   "counters": {
+    "flush.0.size": 4
+   }
+  }
+ },
+ "log_tail": " HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:20941 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) === Semantic Execute Request ===\n(APIServer pid=5) Query:\n(APIServer pid=5) [{'op': 'sem_filter', 'args': {'prompt': 'This clinical note may contain one deliberately injected medical error in one numbered sentence (wrong diagnosis, drug, test, or clinical fact). Is there a medical error in the note?', 'block_size': 4}}]\n(APIServer pid=5) data_path:\n(APIServer pid=5) /data/medec/medec_n16_sel50.csv\n(APIServer pid=5) ================================\n(APIServer pid=5) query called\n(APIServer pid=5) INFO:     127.0.0.1:20560 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:17892 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:59666 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:59106 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:59334 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:44400 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:40656 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:33905 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:22057 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:61662 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:63132 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:62390 - \"POST /v1/semantic/query HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:35722 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO 11-29 18:11:54 [api_router.py:39] Resetting prefix cache...\n(EngineCore pid=52) INFO 11-29 18:11:54 [block_pool.py:797] Successfully reset prefix cache\n(APIServer pid=5) INFO:     127.0.0.1:19933 - \"POST /reset_prefix_cache HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:62062 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) === Semantic Execute Request ===\n(APIServer pid=5) Query:\n(APIServer pid=5) [{'op': 'sem_filter', 'args': {'prompt': 'This clinical note may contain one deliberately injected medical error in one numbered sentence (wrong diagnosis, drug, test, or clinical fact). Is there a medical error in the note?', 'block_size': 4}}]\n(APIServer pid=5) data_path:\n(APIServer pid=5) /data/medec/medec_n16_sel50.csv\n(APIServer pid=5) ================================\n(APIServer pid=5) query called\n(APIServer pid=5) INFO:     127.0.0.1:46977 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:37417 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:51932 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:29356 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:53025 - \"GET /metrics HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:50106 - \"POST /v1/semantic/query HTTP/1.1\" 200 OK\n(APIServer pid=5) INFO:     127.0.0.1:19968 - \"GET /metrics HTTP/1.1\" 200 OK\n"
+}

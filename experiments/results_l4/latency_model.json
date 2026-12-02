@@ -1,0 +1,309 @@
+{
+ "call_model": {
+  "coef": {
+   "h_s": 1.0587930349773036,
+   "a_s_per_uncached_token": 0.0003664411932926153,
+   "b_s_per_token_x_ktoken": 0.0,
+   "d0_s_per_step": 0.03848252169003024,
+   "d1_s_per_step_per_inflight_call": 0.001484851273758903
+  },
+  "calls_train": 15150,
+  "calls_test": 15113,
+  "r2_train": 0.6477361382158058,
+  "r2_test": 0.6236786499889377,
+  "median_ape_test": 0.3775371942421676,
+  "prefill_ms_per_1k_tokens_at_2k_prompt": 366.4411932926153,
+  "decode_ms_per_step_at_n": {
+   "1": 39.96737296378914,
+   "8": 50.36133188010147,
+   "32": 85.99776245031514,
+   "64": 133.51300321060003
+  }
+ },
+ "query_model": {
+  "settings": 261,
+  "variants": {
+   "U+D (chosen)": {
+    "coef": {
+     "U": 0.00023621996759389425,
+     "D": 0.07830546006816996
+    },
+    "r2_in_sample": 0.8010945950853178,
+    "r2_leave_one_group_out": 0.7699906282357263,
+    "median_ape_leave_one_group_out": 0.14135125285167296,
+    "r2_leave_one_family_out": 0.7857066385833885,
+    "median_ape_leave_one_family_out": 0.14856878789675776
+   },
+   "c0+U+D": {
+    "coef": {
+     "c0": 0.0,
+     "U": 0.00023621996759389425,
+     "D": 0.07830546006816996
+    },
+    "r2_in_sample": 0.8010945950853179,
+    "r2_leave_one_group_out": 0.7699906282357263,
+    "median_ape_leave_one_group_out": 0.1413512528516728,
+    "r2_leave_one_family_out": 0.7857066385833885,
+    "median_ape_leave_one_family_out": 0.14856878789675776
+   },
+   "c0+U+D+R": {
+    "coef": {
+     "c0": 0.0,
+     "U": 0.00020929399637809138,
+     "D": 0.08129690705396748,
+     "R": 0.008604969679427048
+    },
+    "r2_in_sample": 0.8037838856020754,
+    "r2_leave_one_group_out": 0.7612588606826398,
+    "median_ape_leave_one_group_out": 0.13704208658305642,
+    "r2_leave_one_family_out": 0.7854751083468455,
+    "median_ape_leave_one_family_out": 0.1404932603618152
+   },
+   "c0+U+G+D": {
+    "coef": {
+     "c0": 0.37374687548713575,
+     "U": 8.044028996762754e-05,
+     "G": 0.003617126156938279,
+     "D": 0.08235097598718383
+    },
+    "r2_in_sample": 0.8570013453616451,
+    "r2_leave_one_group_out": 0.8260405272631555,
+    "median_ape_leave_one_group_out": 0.12077130827959615,
+    "r2_leave_one_family_out": 0.6662512445176523,
+    "median_ape_leave_one_family_out": 0.18197791855972864
+   },
+   "all six": {
+    "coef": {
+     "c0": 0.4541890831202209,
+     "U": 7.003414471620008e-05,
+     "U*Pbar/1k": 4.793852660316548e-06,
+     "G": 0.0036644083610580113,
+     "D": 0.08031675248697286,
+     "R": 0.000642207261973676
+    },
+    "r2_in_sample": 0.8572886555797049,
+    "r2_leave_one_group_out": 0.8172660055842838,
+    "median_ape_leave_one_group_out": 0.11871869925167278,
+    "r2_leave_one_family_out": 0.6159009360897727,
+    "median_ape_leave_one_family_out": 0.20904393141161787
+   }
+  },
+  "chosen": "U+D (chosen)",
+  "coef": {
+   "U": 0.00023621996759389425,
+   "D": 0.07830546006816996
+  },
+  "prefill_throughput_tokens_per_s": 4233.342380772758,
+  "decode_s_per_critical_token": 0.07830546006816996,
+  "r2_in_sample": 0.8010945950853178,
+  "r2_leave_one_group_out": 0.7699906282357263,
+  "median_ape_leave_one_group_out": 0.14135125285167296,
+  "r2_leave_one_family_out": 0.7857066385833885,
+  "median_ape_leave_one_family_out": 0.14856878789675776,
+  "median_ape_leave_one_group_out_per_row": 0.14437945653897355,
+  "median_ape_leave_one_group_out_blocks": 0.14135125285167296
+ },
+ "block_size": {
+  "MEDEC filter alone": {
+   "measured_best_k": 2,
+   "predicted_best_k": 2,
+   "closed_form_k_star": 1.83,
+   "p_u_uncached_tokens_per_call": 118.5,
+   "g_tokens_per_row": 6.84,
+   "g0_tokens_per_call": -0.8,
+   "calibrated_on": [
+    1,
+    64
+   ],
+   "measured": {
+    "1": 5.964927434921265,
+    "2": 5.932159066200256,
+    "4": 6.3571319580078125,
+    "8": 7.581855535507202,
+    "16": 10.87356173992157,
+    "32": 17.70787477493286,
+    "64": 18.21516454219818
+   },
+   "predicted": {
+    "1": 8.656744397278207,
+    "2": 8.2963614993082,
+    "4": 8.919121940038611,
+    "8": 10.836405939834645,
+    "16": 15.006855498594323,
+    "32": 17.833805420985165,
+    "64": 17.833805420985165
+   },
+   "median_ape_uncalibrated_points": 0.39853995935113934
+  },
+  "MEDEC map alone": {
+   "measured_best_k": 2,
+   "predicted_best_k": 2,
+   "closed_form_k_star": 1.59,
+   "p_u_uncached_tokens_per_call": 94.5,
+   "g_tokens_per_row": 7.22,
+   "g0_tokens_per_call": 0.0,
+   "calibrated_on": [
+    1,
+    64
+   ],
+   "measured": {
+    "1": 7.165516376495361,
+    "2": 5.732332348823547,
+    "4": 6.910857796669006,
+    "8": 7.954891920089722,
+    "16": 13.592367887496948,
+    "32": 18.578211188316345,
+    "64": 19.730069875717163
+   },
+   "predicted": {
+    "1": 8.393015874952763,
+    "2": 8.243835672392311,
+    "4": 8.689295577137202,
+    "8": 11.098657376037522,
+    "16": 15.530070134065788,
+    "32": 18.521546723931934,
+    "64": 18.521546723931934
+   },
+   "median_ape_uncalibrated_points": 0.25733965779550433
+  },
+  "CNLI join alone (1 x j)": {
+   "measured_best_k": 17,
+   "predicted_best_k": 8,
+   "closed_form_k_star": 7.46,
+   "p_u_uncached_tokens_per_call": 102.1,
+   "g_tokens_per_row": 2.26,
+   "g0_tokens_per_call": 11.9,
+   "calibrated_on": [
+    1,
+    17
+   ],
+   "measured": {
+    "1": 22.553519129753113,
+    "2": 15.342059969902039,
+    "4": 11.993962049484253,
+    "8": 10.45728075504303,
+    "17": 9.663061618804932
+   },
+   "predicted": {
+    "1": 19.18650331929218,
+    "2": 14.714616904818453,
+    "4": 12.667169782177059,
+    "8": 11.910482340699946,
+    "17": 12.756011618284333
+   },
+   "median_ape_uncalibrated_points": 0.05612888634425469
+  },
+  "MEDEC F->M->M, fixed": {
+   "measured_best_k": 1,
+   "predicted_best_k": 2,
+   "closed_form_k_star": 0.78,
+   "p_u_uncached_tokens_per_call": 87.7,
+   "g_tokens_per_row": 9.28,
+   "g0_tokens_per_call": 7.5,
+   "calibrated_on": [
+    1,
+    64
+   ],
+   "measured": {
+    "1": 10.294114828109741,
+    "2": 13.01141881942749,
+    "4": 15.376994371414185,
+    "8": 23.18096947669983,
+    "16": 36.923569202423096,
+    "32": 26.84766674041748,
+    "64": 26.68231463432312
+   },
+   "predicted": {
+    "1": 12.039840079103369,
+    "2": 11.855583008287502,
+    "4": 12.646020272717887,
+    "8": 14.552316079055585,
+    "16": 22.611120271779154,
+    "32": 28.527206585167026,
+    "64": 28.527206585167026
+   },
+   "median_ape_uncalibrated_points": 0.17760129403267358
+  },
+  "MEDEC F->M->M, always": {
+   "measured_best_k": 1,
+   "predicted_best_k": 1,
+   "closed_form_k_star": 0.58,
+   "p_u_uncached_tokens_per_call": 60.9,
+   "g_tokens_per_row": 11.61,
+   "g0_tokens_per_call": 3.6,
+   "calibrated_on": [
+    1,
+    64
+   ],
+   "measured": {
+    "1": 8.779789924621582,
+    "2": 12.129534482955933,
+    "4": 17.81575107574463,
+    "8": 27.378990411758423,
+    "16": 31.705979824066162,
+    "32": 25.96351981163025,
+    "64": 25.885831117630005
+   },
+   "predicted": {
+    "1": 11.274971497547988,
+    "2": 11.669726541409196,
+    "4": 13.863679156559083,
+    "8": 16.01881805922574,
+    "16": 25.694816762833735,
+    "32": 33.13028130750002,
+    "64": 33.13028130750002
+   },
+   "median_ape_uncalibrated_points": 0.22183021655293106
+  },
+  "CNLI F->J->F, fixed": {
+   "measured_best_k": 8,
+   "predicted_best_k": 8,
+   "closed_form_k_star": 3.55,
+   "p_u_uncached_tokens_per_call": 110.5,
+   "g_tokens_per_row": 3.6,
+   "g0_tokens_per_call": 7.0,
+   "calibrated_on": [
+    1,
+    17
+   ],
+   "measured": {
+    "1": 29.29867959022522,
+    "4": 18.122379541397095,
+    "8": 16.185206651687622,
+    "17": 16.73897624015808
+   },
+   "predicted": {
+    "1": 26.519419783408445,
+    "4": 19.240143112696042,
+    "8": 18.90215405226258,
+    "17": 21.066388634251652
+   },
+   "median_ape_uncalibrated_points": 0.11477236215864708
+  },
+  "CNLI F->J->F, always": {
+   "measured_best_k": 17,
+   "predicted_best_k": 8,
+   "closed_form_k_star": 4.05,
+   "p_u_uncached_tokens_per_call": 106.7,
+   "g_tokens_per_row": 2.66,
+   "g0_tokens_per_call": 10.7,
+   "calibrated_on": [
+    1,
+    17
+   ],
+   "measured": {
+    "1": 27.28641152381897,
+    "4": 18.43836545944214,
+    "8": 16.1025230884552,
+    "17": 15.36634087562561
+   },
+   "predicted": {
+    "1": 23.96337573103183,
+    "4": 19.729101858397627,
+    "8": 19.277929838807438,
+    "17": 19.884269638578335
+   },
+   "median_ape_uncalibrated_points": 0.13360104258314442
+  }
+ }
+}

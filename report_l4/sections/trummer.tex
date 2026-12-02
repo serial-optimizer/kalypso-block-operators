@@ -1,0 +1,81 @@
+\section{Analytical block sizes versus measurements}\label{sec:trummer}
+
+We computed the analytical block sizes from token statistics measured with the Qwen3 tokenizer on our actual prompts (\code{experiments/cost\_model.py}): MEDEC notes $s = 421$ tokens, filter prompt overhead $p = 190$, verdict $s_{\mathrm{verdict}} = 9$; ContractNLI contracts $s_1 = 1{,}121$, hypotheses $s_2 = 22$, join overhead $p = 182$, gold join selectivity $\sigma = 0.41$, context $t = 32{,}768$.
+
+\begin{table*}[t]\centering\small
+\caption{Predicted versus measured best block sizes on the L4 (lowest median latency).}\label{tab:trummer}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lll}
+\toprule
+Operator & Predicted & Measured best \\
+\midrule
+MEDEC filter alone & $B^* = 75$ (eq.~4) & $k=2$ (5.64\,s); $k=64$: 14.8\,s \\
+MEDEC map alone & -- & per row (5.32\,s) \\
+CNLI join, $b_1 = 1$ & $b_2 = 17$ & $j = 17$ (8.58\,s text, 9.66\,s guided) \\
+CNLI join, free $b_1$ & $(b_1,b_2) = (24, 17)$ & $(1, 17)$; $(24,17)$: 64.6\,s \\
+CNLI F$\to$J$\to$F & $(1, 17)$ & $j = 17$ (15.4\,s); $j = 8$: 16.1--16.2\,s \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\paragraph{What holds.} Trummer's model gets the \emph{right side} of the join right: with one contract per call, cost falls monotonically in $b_2$ and the optimum is all 17 hypotheses, which is also the measured optimum of the isolated join. It is robust to how much output tokens are weighted ($c_{\mathrm{out}}/c_{\mathrm{in}} \in \{1, 4, 10\}$ all give the same optimum).
+
+\paragraph{What diverges, and why.}
+\begin{enumerate}[nosep]
+\item \textbf{The left block size.} The model recommends all 24 contracts in one prompt, which is our slowest configuration (64.6\,s on the L4, 4.7$\times$ per pair and 6.7$\times$ the $1\times17$ join; 5.4$\times$ and 7.6$\times$ on the L40S). Token cost ignores that attention and prefill cost grow with prompt length (a 27K-token prompt), that one sequence decodes serially, and that a single call leaves the GPU's batch empty: per-pair requests run in parallel.
+\item \textbf{The prefix cache.} The model counts every input token as paid. Under vLLM a repeated contract prefix is almost free: per pair, 85\% of prompt tokens hit the cache. The model predicts the $1\times1$ join to cost 13$\times$ the $1\times17$ join; we measured 2.05$\times$ the prefilled tokens and 2.3$\times$ the latency (2.2$\times$ on the L40S).
+\item \textbf{The filter bound.} Eq.~4 is a feasibility bound, not an optimum: 75 notes fit in the context, but latency grows with $k$ beyond 2--4, again because the per-row baseline already shares its prefix and decodes in parallel.
+\item \textbf{Pipelines.} In filter $\to$ join $\to$ filter on the L40S the best join block was $j = 8$, smaller than the isolated optimum, because a larger join block delays the pairs that the second filter is waiting for, which an operator-level model does not price. On the L4, $j=17$ (always re-form) was best and $j=8$ within 5\%, so this effect is small and does not survive a change of GPU; Trummer's $(1,17)$ is as good a choice as any here.
+\end{enumerate}
+A latency model for a local GPU must therefore count \emph{uncached} prefill tokens (which depends on prompt layout and on what earlier operators sent), price decode per sequence rather than per token, and reward keeping the batch full. As a rule of thumb from our data: block along a side whose rows are short and whose shared context is long (the hypotheses of one contract), never along a side whose rows are long (contracts), and keep the number of output tokens per call small.
+
+\section{A latency cost model}\label{sec:latmodel}
+The analysis above says what a model for a local GPU must count. We built one from the traces and counters of all 617 runs (\code{experiments/latency\_model.py}); it needs no new GPU runs.
+
+\paragraph{Call level.} For every traced block call we fit
+\begin{equation}
+T(c) = h + a\,U_c + b\,U_cP_c + G_c\,(d_0 + d_1 n_c),
+\end{equation}
+where $U_c$ is the call's uncached prompt tokens (prompt minus prefix-cache hits), $P_c$ its prompt length, $G_c$ its output tokens and $n_c$ the number of calls in flight when it started. Fitted on the 15{,}150 L4 calls of repeat 0 and tested on the 15{,}113 calls of repeat 1, it explains $R^2 = 0.62$ of the variance of individual call times (median error 38\%; single calls are noisy because they share the GPU). Its constants are physically sensible: a decode step takes $d_0 = 38.5$\,ms, 40\,ms with one call in flight and 134\,ms with 64 (each extra call adds $d_1 = 1.5$\,ms); $b$ fitted to zero, so at our prompt lengths ($\le$ 27K tokens) prefill cost is linear in uncached tokens. On the L40S the same fit gave 13\,ms with one call and 20\,ms with 64: batching more sequences is far less free on the smaller GPU.
+
+\paragraph{Query level.} A query's latency is the GPU's total prefill work plus the decode time on its critical path:
+\begin{equation}
+L \approx \frac{U}{\Theta_{\mathrm{prefill}}} + \tau\, D, \qquad D = (\#\text{operators}) \cdot \frac{G}{R},
+\end{equation}
+with $U$ the query's uncached prompt tokens, $G$ its output tokens, $R$ its requests (so $G/R$ is the typical reply length) and $D$ the serial decode tokens on the critical path. These quantities come from vLLM's counters, so the same model covers per-row and block runs. Fitted with non-negative least squares on the medians of all 261 L4 settings: $\Theta_{\mathrm{prefill}} = 4{,}230$ uncached tokens/s and $\tau = 78.3$\,ms per critical-path token (L40S: 14{,}700 tokens/s and 22.5\,ms). The latter agrees with the call-level decode step time (40--134\,ms) fitted independently from single calls. Leaving out one experiment group at a time, the model predicts the held-out latencies with $R^2 = 0.77$ (median error 14\%, the same for per-row and block runs). Trained on MEDEC only and tested on ContractNLI, and vice versa, it still reaches $R^2 = 0.79$ (15\% median error). It fits the L4 better than the L40S ($R^2 = 0.65$ and 0.57), probably because longer queries make the fixed, unmodelled overheads relatively smaller. Richer models (an intercept, a per-request term, total output tokens, the $U\!\cdot\!P$ term) fit the training data better, and on the L4 even predict held-out groups slightly better ($R^2 = 0.83$), but generalise worse across workloads ($R^2 = 0.62$--0.67 on the L4, down to $-0.03$ on the L40S), so we keep the two-term model. Figure~\ref{fig:latmodel} shows both fits.
+
+\paragraph{Choosing the block size, closed form.} Blocking $k$ rows into one call saves, on $n - n/k$ calls, the uncached per-call overhead $p_u$ (instruction, template and anything the cache does not cover), and makes each reply $(k-1)\,g$ tokens longer on the critical path, where $g$ is the output per row. Minimising $a\,p_u\,n/k + k\,g\,\tau$ per operator gives
+\begin{equation}
+k^* = \sqrt{\frac{p_u\, n}{\Theta_{\mathrm{prefill}}\; g\, \tau}}. \label{eq:kstar}
+\end{equation}
+$k^*$ grows with the uncached overhead a block removes and with the number of rows, and shrinks with the output per row and the decode step time. We estimate $p_u$ and $g$ from two runs per sweep by splitting $U$ and $G$ into a per-row and a per-call part ($U = U_{\mathrm{rows}} + R\,p_u$, $G = G_{\mathrm{rows}} + R\,g_0$). Measured per-call overheads are 60--120 uncached tokens; output per row is 7 tokens for the MEDEC filter and map and 2.3 per pair for the join. These are token counts, so they are the same on both GPUs.
+
+\paragraph{Choosing the block size, calibrate and predict.} The same two runs (smallest and largest block of a sweep) give $U$ and $G$ at every other block size; the query model then predicts the whole latency curve before it is measured. Table~\ref{tab:latmodel} compares the predictions with the measured best block size.
+
+\begin{table*}[t]\centering\small
+\caption{Best block size on the L4: predicted by the latency model (from two calibration runs per sweep, and the closed form Eq.~\ref{eq:kstar}) and by the token-cost models, against the measured best (lowest median latency). For pipelines the closed form counts the decode of all three operators on the critical path. Last column: median error of the predicted latency at the block sizes not used for calibration.}\label{tab:latmodel}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Sweep & Measured best & Latency model (2 runs) & Closed form $k^*$ & Token models & Error, other points \\
+\midrule
+MEDEC filter alone & 2 (tie with 1) & 2 & 1.8 & 75 (eq.~4) & 40\% \\
+MEDEC map alone & 2 & 2 & 1.6 & -- & 26\% \\
+CNLI join alone, $1\times j$ & 17 & 8 & 7.5 & $b_2=17$; $(b_1,b_2)=(24,17)$ & 6\% \\
+MEDEC F$\to$M$\to$M, fixed & 1 & 2 & 0.8 & -- & 18\% \\
+MEDEC F$\to$M$\to$M, always & 1 & 1 & 0.6 & -- & 22\% \\
+CNLI F$\to$J$\to$F, fixed & 8 & 8 & 3.6 & $(1,17)$ & 12\% \\
+CNLI F$\to$J$\to$F, always & 17 (8 within 5\%) & 8 & 4.1 & $(1,17)$ & 13\% \\
+\bottomrule
+\end{tabular}}
+\end{table*}
+
+On the L4, as on the L40S, the latency model picks the measured best block size in 4 of 7 sweeps and is one step off in the other 3, two of which are within 5\% of the best. The closed-form $k^*$ is the same on both GPUs to within 0.2 (Section~\ref{sec:hardware} explains why). The largest error is the MEDEC filter, whose latency at small $k$ the model overestimates by about 40\%. Its closed form puts every MEDEC operator at $k^* \le 2$ (block only a little, or not at all) and the join at $k^* \approx 4$--8, which is where the measured optima are, while the token models recommend 75 notes per filter call and 24 contracts per join call. Its main error is the isolated join at large $j$: it predicts the curve flattening at $j=8$ while the measured latency keeps falling to $j=17$, because the average reply length overstates the critical path when replies of very different lengths run in parallel.
+
+\paragraph{What the model leaves out.} It is fitted per GPU and per model: $\Theta_{\mathrm{prefill}}$ and $\tau$ must be re-measured on other hardware, which a handful of calibration runs does (Section~\ref{sec:hardware}). It takes the number of requests from the plan and the filter's pass rate, which must be estimated in advance. It does not model overlap between operators explicitly (the operator count in $D$ is an upper bound that pipelining shortens), nor memory pressure, which never bound in our runs. A natural next step is to use Eq.~\ref{eq:kstar} inside Kalypso to pick $k$ and $j$ per operator from a sample of rows.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=\textwidth]{figures/latency_model.pdf}
+\caption{Latency cost model fitted on the L4. Left: call model on the held-out repeat. Middle: query model, each experiment group predicted by a fit without it. Right: latency against block size, measured (solid) and predicted from the two end points only (dashed).}
+\label{fig:latmodel}
+\end{figure*}

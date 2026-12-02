@@ -1,0 +1,99 @@
+\section{Evaluation}\label{sec:eval}
+\input{sections/setup}
+
+In total we ran \textbf{617 queries} on the L4 (261 distinct settings, 2--3 repeats each), the same queries as on the L40S. \emph{Every} query returned a complete result and no row was left unanswered (Section~\ref{sec:recovery}). Repeats of a setting agree closely: the range of latencies across repeats is 2.8\% of the median for the median setting (13\% at the 90th percentile), so we only read differences of more than about 10\% as real. On the L4 a query takes 4.7--84\,s, a median 3.3$\times$ longer than on the L40S (Section~\ref{sec:hardware}). The smaller KV pool is visibly fuller: peak KV usage was 4--44\% per row and up to 52\% with blocks, whose calls hold longer contexts (on the L40S at most 15\% and 23\%). Memory admission was therefore exercised at about half the pool, but no run came close to exhausting it. The project's emphasis is the system and its costs; accuracy is reported briefly and only as a relative measure.
+
+\subsection{Success criteria}
+\begin{enumerate}[nosep]
+\item \textbf{Block filter, join and map run inside Kalypso with one LLM call per block, and every query returns a complete result}, with invalid block outputs detected and recovered: 617/617 queries complete on the L4 (and on the L40S), 0 unrecovered rows; Section~\ref{sec:recovery} forces 300 reply problems and recovers all of them.
+\item \textbf{A traced run of filter $\to$ join $\to$ filter shows all three operators active concurrently} (Figure~\ref{fig:timeline}).
+\item \textbf{Configurations (a)--(d) are compared} on latency, requests, prefilled/generated tokens, prefix-cache hit rate and peak KV memory across block size, selectivity, fanout, \code{linger.ms} and ordering (Sections~\ref{sec:when}--\ref{sec:ordering}).
+\item \textbf{When blocking helps and when re-forming helps} are answered with measurements (Sections~\ref{sec:when}, \ref{sec:policy}), on two GPUs (Section~\ref{sec:hardware}).
+\item \textbf{Predicted versus measured block sizes} for Trummer's model and the filter bound (Section~\ref{sec:trummer}), and for our latency cost model (Section~\ref{sec:latmodel}).
+\end{enumerate}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.82\textwidth]{figures/timeline.pdf}
+\caption{Every LLM call of filter $\to$ join ($1\times4$) $\to$ filter on ContractNLI on the L4 (one line per call, by operator). Pipelined (top: always re-form, bottom: fixed boundaries), the join starts at 1.8\,s while the first filter runs until 7.0--7.2\,s, and the second filter starts at 5.6--5.8\,s while the join runs until 15.3--15.8\,s. Materialized (middle), each operator starts only when the previous one has finished (5.3\,s, 14.7\,s); the query takes 20.4\,s instead of 16.7--16.8\,s.}
+\label{fig:timeline}
+\end{figure*}
+
+\subsection{When do blocks help? (RQ1)}\label{sec:when}
+
+\paragraph{Joins: yes.} Figure~\ref{fig:isojoin} shows the ContractNLI join alone (24 contracts $\times$ 17 hypotheses). Per pair, Kalypso issues 408 requests and prefills 78K tokens (85\% of prompt tokens come from the prefix cache, because the contract is a shared prefix) in 13.8\,s. A $1\times j$ block join with $j=17$ issues 24 requests, prefills 37K tokens and takes \textbf{9.7\,s with guided JSON and 8.6\,s with the text contract}, 30--38\% faster (29--38\% on the L40S), with the same F1 against gold (0.60--0.61 versus 0.64) and 0.73--0.74 agreement with per pair. The gain is monotone in $j$ from $j=4$ (12.0, 10.5 and 9.7\,s at $j = 4, 8, 17$, guided): the contract is sent once instead of $\lceil 17/j\rceil$ times and the hypotheses (22 tokens each) are cheap to add. Small blocks are \emph{slower} than per pair ($j=1$: 22.6\,s, $j=2$: 15.3\,s), because each block call decodes a JSON object (14 tokens per pair at $j=1$ versus 2 tokens for TRUE/FALSE) and our prompt is slightly longer. On 8 contracts the gain shrinks to 8\% (4.7\,s at $j=8$ versus 5.1\,s per pair; 26\% on the L40S). Controlling the fanout with BM25 top-$k$ candidates (Figure~\ref{fig:fanout}) keeps the advantage at every fanout: one $1\times\text{top-}k$ call per contract is 10--36\% faster than one call per candidate (block size 1), more than on the L40S (6--22\%).
+
+\paragraph{Joins with several left rows ($k\times j$): no.} Putting $k$ contracts in one prompt removes the cached-prefix advantage: every call prefills $k$ contracts from scratch (cache hit rate 0--2\% at $j=17$), and the prompt gets long. $2\times17$ takes 9.9\,s, $4\times17$ 12.9\,s, $8\times17$ 38.1\,s and $24\times17$ (everything in one prompt, Trummer's optimum, Section~\ref{sec:trummer}) \textbf{64.6\,s}, 4.7$\times$ slower than per pair (5.4$\times$ on the L40S), with join F1 dropping to 0.25--0.48 because the model must consider $k\cdot j$ pairs at once.
+
+\paragraph{Filters and maps over short rows: rarely.} On MEDEC notes (${\approx}$420 tokens) the block filter alone is at best on par with per row: 5.6--5.9\,s at $k=2$ and 5.9--6.4\,s at $k=4$ versus 5.8\,s per row, and slower beyond (6.7--7.6\,s at $k=8$, 14.3--18.2\,s at $k=32$--64). The block \emph{map} is worse: 5.3\,s per row versus 5.7\,s at $k=2$ and 13.6--19.7\,s at $k\ge16$. The reason is decode: a block reply is one sequence, so its tokens are generated one after another, while per-row replies decode in parallel in vLLM's batch. A block of 16 corrected sentences is several hundred output tokens in one sequence; 16 per-row replies are 16 sequences of a few dozen tokens each. Prefill savings cannot compensate, because the per-row baseline already reuses the instruction and the row through the prefix cache. The L4 makes batching less free than the L40S did (a decode step costs 40\,ms alone and 134\,ms with 64 sequences in flight, against 13 and 20\,ms; Section~\ref{sec:latmodel}), but not by enough to change the verdict.
+
+\paragraph{Whole pipelines.} Table~\ref{tab:cnli} and Figure~\ref{fig:cnli}: on ContractNLI filter $\to$ join $\to$ filter, blocks cut requests 3.4$\times$ (347 $\to$ 102 at $j=8$) and prefilled tokens by 10\%, but the best block configuration (per-row first filter, $1\times17$ join, always re-form) takes 15.4\,s against 12.9\,s for Kalypso per row; $j=8$ is within 5\% of it (16.1--16.2\,s). The join's gain is cancelled by the second filter: after the join, the pair filter runs on small blocks that each decode a JSON object on the critical path, where per row it is one two-token request per joined pair, all batched by vLLM. Packing the first filter's contracts into blocks ($k_1=4$) costs 6.4--13.3\,s more at every $j$: it breaks the per-contract prefix that the join then has to recompute. On MEDEC filter $\to$ map $\to$ map (Table~\ref{tab:medec}, Figure~\ref{fig:medec}), our engine at $k=1$ (one row per call, streaming) takes 8.8--10.3\,s versus 10.1\,s for Kalypso per row, and blocks are slower from $k\ge4$ (15.4--44.2\,s), dominated by the decode of the map replies.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{figures/iso_join.pdf}
+\caption{ContractNLI join alone on the L4. Left: latency; middle: join F1 against gold; right: prefilled (uncached) prompt tokens. Lines: $1\times j$ block join with guided and text output; green squares: $k\times17$ with $k = 2, 4, 8, 24$ (higher $k$ is slower); dashed: Kalypso per pair.}
+\label{fig:isojoin}
+\end{figure*}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.85\textwidth]{figures/cnli_fjf.pdf}
+\caption{ContractNLI filter $\to$ join $\to$ filter on the L4 across join block size $j$, with the first filter per row ($k_1=1$, top) or in blocks of 4 (bottom). Dashed: Kalypso per row (a).}
+\label{fig:cnli}
+\end{figure*}
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.95\textwidth]{figures/medec_fmm.pdf}
+\caption{MEDEC filter (patient older than 34) $\to$ sentence-id map $\to$ corrected-sentence map on the L4, 64 notes, across block size $k$ (all operators). Dashed: Kalypso per row (a).}
+\label{fig:medec}
+\end{figure*}
+
+\input{tables/cnli_fjf}
+\input{tables/medec_fmm}
+
+\subsection{Block management: fixed, re-form, threshold (RQ2)}\label{sec:policy}
+Figure~\ref{fig:policy} shows what each policy does on MEDEC. The token-level behaviour is a property of the policy, not of the GPU, and is the same as on the L40S. \textbf{Fixed boundaries} keep the block and continue its conversation, so the prefix-cache hit rate rises to 51--65\% (from 12--34\% when re-forming) and the prompt tokens actually computed fall by up to 19\% (29.5K versus 36.4K at $k=16$). The price is occupancy: after the filter, kept map blocks are only 18--52\% live, and every later call attends over the dead rows. \textbf{Always re-form} keeps blocks dense but prefills every surviving row again. \textbf{Threshold re-forming} ($\theta=0.5$) sits in between (occupancy 0.52--0.86, hit rate 16--59\%).
+
+Which one is faster depends on the filter's selectivity (Figure~\ref{fig:sel}; filter thresholds set the share of notes that pass to 27, 48 or 75\%). With \textbf{high selectivity (75\% pass)}, fixed boundaries win clearly on the L4, as on the L40S: 28.1\,s versus 36.5\,s for re-forming at $k=8$, and 38.6\,s versus 48--120\,s at $k=16$ (the re-forming runs at $k=16$ also needed recovery calls on the L4, which makes their two repeats very different). A kept block is mostly live and its whole prompt is cached. With \textbf{low selectivity (27\% pass)} the policies are within our 10\% noise band on both GPUs: re-forming was 7\% faster than fixed on the L40S (7.8 versus 8.4\,s at $k=8$), fixed was 5\% faster on the L4 (17.3 versus 18.2\,s; threshold 18.1\,s), and at $k=16$ all three took 24.9--25.7\,s. At 48\% pass, re-forming was fastest on the L4 at $k=8$ (19.5\,s versus 21.6 fixed and 23.5 threshold), while threshold and fixed were fastest on the L40S. So the robust half of the selectivity rule is: \emph{keep blocks when most rows survive}. That re-forming wins when few rows survive, which the L40S runs suggested, is not supported once a second GPU is added; the differences there are noise-sized. Likewise the threshold policy, which was best or tied at every selectivity on the L40S, is not on the L4. On ContractNLI the policy matters little (Table~\ref{tab:cnli}): after the join, re-formed pair blocks are laid out like the join prompt and still share the 1{,}100-token contract prefix (Section~\ref{sec:design}), so re-forming loses only the short hypothesis tokens; fixed boundaries and re-forming are within 2\% at $j=4$--8, and re-forming wins at $j=17$ (15.4 versus 16.7\,s), where the kept block would carry 17 candidates for a handful of matches.
+
+\paragraph{Materialized versus pipelined.} With the same blocks and policy (always re-form), pipelined execution was faster than materialized execution in \textbf{all 15 settings} on the L4 (14 of 15 on the L40S): by 9--16\% on ContractNLI (e.g.\ 16.1 versus 19.2\,s at $j=8$) and by 6--28\% on MEDEC. The gain is larger than on the L40S (0.5--21\%) because every phase is longer, so the idle GPU at each operator boundary costs more (Figure~\ref{fig:timeline}).
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.8\textwidth]{figures/policy.pdf}
+\caption{Block management on MEDEC filter $\to$ map $\to$ map (L4): prefix-cache hit rate, prefilled tokens, and the live share of the blocks reaching the first map.}
+\label{fig:policy}
+\end{figure*}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/selectivity.pdf}
+\caption{Latency relative to Kalypso per row as the filter's selectivity changes (MEDEC, age thresholds 55/34/21 years; L4).}
+\label{fig:sel}
+\end{figure}
+
+\subsection{Flush timeout (\code{linger.ms})}\label{sec:linger}
+With \code{linger.ms} from 0 to no timeout, ContractNLI filter $\to$ join $\to$ filter (always re-form, $1\times4$, second filter $k=8$) took 17.1--18.4\,s while the number of requests fell from 151--152 ($\le$20\,ms) to 120--122 ($\ge$2\,s): a short timeout flushes underfilled pair blocks as soon as a join call returns, a long one waits for the end of input and sends full blocks. The latency moves by only 7\%, within noise, because the pair filter is not on the critical path; the first and last join calls dominate. On MEDEC (always re-form, $k=16$) latency was 32.7--36.1\,s with a timeout (9--10 requests) and 44.1\,s without one (6 requests): waiting for full blocks delayed the maps behind the filter. The flush timeout trades requests for latency exactly as designed, but at this scale neither side of the trade is large; a stream that arrives over time, rather than all at once, would be the setting where it matters.
+
+\subsection{Survival-aware ordering}\label{sec:ordering}
+For ordering we use a predicate that BM25 can estimate (\emph{is the patient female}, 50\% pass) with always re-form, where order matters for prefix reuse. As on the L40S, ordering by Eq.~\ref{eq:order} did \emph{not} raise the prefix-cache hit rate (11--29\% versus 20--35\% unordered); the proposal's $L_i/P_i$ order raised it at $k=8$ and $k=32$ (36\% and 51\%). The reason is visible in the answers: \emph{reordering rows within a block changes the small model's answers}. With survival order the filter passed 7 of 64 notes at $k=16$ (unordered: 18.5), so the re-formed blocks and the maps behind them are different work, and the faster latency of the survival order (24.6 versus 34.1\,s at $k=16$) comes from fewer survivors, not from cache reuse. Position bias in block prompts dominates the prefix effect at this model size; the ordering is implemented and correct (unit-tested), but its benefit could not be isolated on this workload.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/ordering.pdf}
+\caption{Tuple ordering before the filter's blocks are formed (MEDEC sex filter $\to$ map $\to$ map, always re-form; L4).}
+\label{fig:order}
+\end{figure}
+
+\subsection{Output contract and recovery}\label{sec:recovery}
+In the main sweeps block replies were almost always well-formed: only 18 of 235 block settings needed any recovery (15 on the L40S), at most 4 calls in a run. The text contract occasionally omitted the final \code{END} line; the validator then flags the reply as possibly truncated but keeps the answers it can verify. To exercise recovery on the real model we gave the corrected-sentence map ($k=8$) an output budget that is too small (Figure~\ref{fig:recovery}). With 4 tokens per row, guided replies are cut off mid-JSON: 300 problems were detected (182 missing rows, 61 truncations, 57 malformed replies) and 102 recovery calls answered all 64 rows (42.0\,s). The text contract degrades more gracefully: a truncated reply still yields the lines before the cut, so only 21 recovery calls were needed (18.5\,s). With an adequate budget (64 tokens per row) recovery fell to 0--2 calls. The problem counts are almost identical to the L40S run (299), as expected: the same model produces nearly the same replies on either GPU. Guided decoding cost latency throughout: 46.5\,s versus 21.3\,s for the text contract at 64 tokens per row on the map, and 13--25\% on the join alone (14--32\% on the L40S), because the JSON replies are longer (2.9K versus 1.9K output tokens) and every token is constrained.
+
+\begin{figure*}[t]\centering
+\includegraphics[width=0.85\textwidth]{figures/recovery.pdf}
+\caption{Forced truncation on the L4: the corrected-sentence block map with a too-small output budget per row. Every run answered all 64 rows; recovery calls are included in requests and latency.}
+\label{fig:recovery}
+\end{figure*}
+
+\subsection{Accuracy}\label{sec:accuracy}
+Accuracy is not the goal of this project, so we only report how it moves with block size. The answers are nearly the same as on the L40S, since the model and prompts are identical. Two observations. First, \emph{agreement with per row drops as blocks grow}: on MEDEC from 0.78--0.81 ($k=1$) to 0.56 ($k=4$) and 0.19 ($k\ge32$), mostly because large filter blocks pass fewer rows; on the ContractNLI join, 0.86--0.87 at $j\le2$ and 0.73--0.74 at $j=17$, with unchanged F1 against gold (0.59--0.62 versus 0.64). Second, on MEDEC's error-detection predicate Qwen3-4B has no skill in either mode: Kalypso per row answers TRUE for all 64 notes and the guided block filter at $k=1$ answers FALSE for all of them. Since a filter's pass rate determines the work done by later operators, we use predicates with exact gold labels (patient age, sex) for the MEDEC pipeline experiments, so that all configurations do comparable work.
+
+\begin{figure}[t]\centering
+\includegraphics[width=\columnwidth]{figures/fanout.pdf}
+\caption{Join fanout (BM25 top-$k$ hypotheses per contract) in filter $\to$ join $\to$ filter (L4).}
+\label{fig:fanout}
+\end{figure}

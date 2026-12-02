@@ -1,0 +1,40 @@
+\section{Design and implementation}\label{sec:design}
+
+All code is in \code{vllm/kalypso/block/} (about 1{,}900 lines) with 55 CPU unit tests; the design note is \code{BLOCKS.md}. A query that carries a \code{block} object runs on the block pipeline; without it Kalypso runs per row exactly as before, which is configuration~(a).
+
+\subsection{Blocks, block tasks and the output contract}
+A \emph{row} has a stable id that never changes during the query; a pair produced by a join records its parent (left) row and its right row. A \emph{block} is an ordered list of rows plus the indices of the rows still alive and, optionally, the chat history of its previous calls. A \emph{block task} is one LLM request that evaluates one operator over one block. Inside a prompt the rows carry local labels $1..k$ (their positions), which are mapped back to stable ids after parsing.
+
+Prompts are \emph{row-first}: \texttt{[system][rows][task]}. Rows come before the instruction so that a block's prompt is a prefix of the next call on the same rows. The reply is constrained by vLLM's guided decoding to a JSON schema that admits exactly the requested labels (filter: \texttt{\{"1": true, ...\}}; map: strings; $1\times j$ join: \texttt{\{"matches": [...], "done": true\}}; $k\times j$ join: \texttt{\{"pairs": [["L1","R3"], ...], "done": true\}}). The alternative \emph{text} contract asks for one line per row and a final \texttt{END} (\texttt{MATCHES:}/\texttt{PAIRS:} for joins).
+
+\paragraph{Validation and recovery.} Every reply is checked for malformed output, missing ids, duplicate ids with conflicting answers, invented ids and truncation (the engine stopped on length, or the completion marker \texttt{done}/\texttt{END} is absent). Rows without a trusted answer are re-asked in two half-size blocks, recursively, then alone; a single row that still fails gets one plain per-tuple question; if that fails a default (filter: false, map: empty) is recorded and counted as \emph{unrecovered}. A join reply without its completion marker is distrusted as a whole (unlisted candidates are unknown) and its candidate list is split. Every recovery call is an ordinary traced call, so all cost metrics include it.
+
+\subsection{Operators}
+\textbf{Block filter} and \textbf{block map} evaluate an operator over all live rows of a block. \textbf{Block join} has two shapes. In $1\times j$, one left row (a contract) is sent with $j$ candidates (hypotheses), laid out as \texttt{[system][LEFT RECORD][CANDIDATES][task]}, so all $\lceil 17/j\rceil$ calls of one contract share the \texttt{[system + contract]} prefix. In $k\times j$, $k$ left and $j$ right rows are sent together and the model lists matching pairs; this is Trummer's block nested-loop join~\cite{trummer}. A \code{top\_k} argument limits the candidates per left row to the BM25 top-$k$ right rows, which controls the join fanout.
+
+\subsection{Pipelined execution}
+Each operator is a \emph{stage}. Rows reach a stage either loose, and are packed by the stage's \emph{block former}, or as a whole block kept from the previous operator. The former flushes a block when it holds \code{batch.size} rows, when adding a row would exceed a token cap, when \code{linger.ms} has passed since the first row entered the empty buffer, or at end of input. Every block task runs as its own asynchronous task, so all stages are active at once and a downstream stage starts as soon as its first block is ready. In \emph{materialized} mode, configuration (b), a stage's outputs are held until the stage has finished. Downstream stages get a higher vLLM priority, as in Kalypso, and the server runs with \code{--scheduling-policy priority}.
+
+\paragraph{Admission and memory.} Before a call, a block task reserves (prompt tokens + maximum output tokens) of KV memory, as one combined reservation, in its stage's budget in Kalypso's \code{KVMemoryManager}. Downstream stages get larger budgets. A block that is larger than its stage's whole budget is admitted when its stage is idle.
+
+\subsection{Block management between operators}
+After a filter, map or join whose next operator is a filter or map, the block is either \emph{kept} or \emph{re-formed}:
+\begin{itemize}[nosep]
+\item \textbf{Fixed boundaries} keep the block. Its next call \emph{continues the block's conversation}: previous prompt, previous answer, and a new task naming only the live rows. The whole previous prompt is served from vLLM's prefix cache, but the dead rows stay in the context.
+\item \textbf{Always re-form} hands the live rows to the next stage's former, which packs dense blocks with a fresh prompt.
+\item \textbf{Threshold re-forming} keeps the block while its occupancy (live/size) is at least $\theta$, and re-forms it otherwise.
+\end{itemize}
+Rows entering a join are always handed over loose. Pairs from a join are re-formed per left row, so a re-formed pair block never mixes two contracts and is laid out like the join prompt; it therefore still shares the \texttt{[system + contract]} prefix with the join call.
+
+\subsection{Survival-aware ordering}
+A re-formed block shares its prefix with the call that produced it only up to the first dropped row. With independent survival probabilities $P_i$ and row lengths $L_i$, the expected shared prefix of an ordering is $\sum_i L_i \prod_{j\le i} P_j$. Exchanging two adjacent rows $a,b$ changes it by a positive factor times $L_aP_a(1-P_b) - L_bP_b(1-P_a)$, so the optimum sorts rows by
+\begin{equation}
+\frac{L_i P_i}{1-P_i}\quad\text{descending}. \label{eq:order}
+\end{equation}
+The proposal's heuristic sorted by $L_i/P_i$, which puts long, \emph{unlikely} survivors first and therefore minimises the shared prefix when lengths are similar; we implement both (\code{survival} and \code{survival\_proposal}) and a random order. $P_i$ is estimated without labels by BM25 between the row and the filter predicate over the whole input relation, rank-normalised to $(0.05, 1]$. Ordering is applied when a block is first formed from fresh rows.
+
+\subsection{Block sizing models}
+For a filter, the proposal's single-relation version of Trummer's rule gives $B^* = \lfloor (t-p)/(s+s_{\mathrm{verdict}}) \rfloor$ (Eq.~4 of the proposal). For joins we implement Trummer's token-cost model~\cite{trummer}: $\lceil n_1/b_1\rceil\lceil n_2/b_2\rceil$ prompts, each costing $c_{\mathrm{in}}(p + b_1s_1 + b_2s_2) + c_{\mathrm{out}}(b_1b_2\sigma s_o + s_{\mathrm{end}})$, subject to the context limit, and minimise it exactly over integer $(b_1,b_2)$ (\code{sizing.py}). All inputs are measured with the Qwen3 tokenizer on our actual prompts (\code{experiments/cost\_model.py}).
+
+\subsection{Kalypso changes}
+Apart from the new package, Kalypso changed in four places: the query request accepts an optional \code{block} object; \code{SemanticPlan.execute} routes such queries to the block pipeline; the semantic endpoint returns the block result; and the per-row join records the right row's index on each pair (\code{right\_idx}) so per-row join output can be scored. The per-row operators themselves are unchanged.

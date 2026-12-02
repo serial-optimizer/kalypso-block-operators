@@ -1,0 +1,25 @@
+\section{Introduction}\label{sec:intro}
+
+Semantic query processors such as LOTUS~\cite{lotus} and Kalypso~\cite{kalypso} treat LLM calls as relational operators: a semantic \emph{filter} keeps the rows that satisfy a natural-language predicate, a semantic \emph{map} rewrites each row, and a semantic \emph{join} keeps the pairs of rows that together satisfy a condition. LLM inference dominates their cost. The standard execution model issues one request per row, or per candidate pair, and relies on the inference engine (vLLM) to batch concurrent requests on the GPU. Every request still repeats the operator instruction and, for joins, one side of the pair.
+
+This project adds \textbf{block operators} to Kalypso: a block operator evaluates many rows in \emph{one} LLM call and must return a separate, validated answer for every row (or the list of matching pairs for a join). It asks two questions from the proposal:
+\begin{enumerate}[nosep]
+\item When does evaluating several rows in one LLM call beat independent per-row requests that vLLM batches?
+\item How should blocks be managed through a pipeline whose filters shrink the row stream and whose joins expand it?
+\end{enumerate}
+
+\paragraph{Contributions.}
+\begin{itemize}[nosep]
+\item A block filter, block map and block join ($1\times j$ and $k\times j$) inside Kalypso, with one LLM call per block, guided or strict-text output, validation of every reply (malformed, missing, duplicate, invented ids, truncation) and recovery that always returns a complete result (Section~\ref{sec:design}).
+\item A streaming block pipeline: per-stage block formation with \code{batch.size}, \code{linger.ms} and a token cap; pipelined and materialized execution; three block-management policies (fixed boundaries that continue the block's conversation, always re-form, threshold re-form); admission through Kalypso's KV memory manager; and a trace of every call.
+\item Survival-aware tuple ordering with BM25 survival estimates, including a short proof that sorting by $L_iP_i/(1-P_i)$ maximises the expected reused prefix, which corrects the heuristic in the proposal.
+\item An evaluation on MEDEC and ContractNLI on a single GPU with Qwen3-4B: configurations (a)--(d) across block size, selectivity, fanout, \code{linger.ms} and ordering, with latency, requests, tokens, prefix-cache hit rate, peak KV usage, recovery and accuracy (Section~\ref{sec:eval}), a predicted-versus-measured comparison with Trummer's cost model (Section~\ref{sec:trummer}), and a latency cost model with a closed-form block size that predicts the measured optima (Section~\ref{sec:latmodel}).
+\item The same 617 queries on a 24\,GB L4 and a 48\,GB L40S, with a test of which conclusions and which cost-model constants transfer between GPUs (Section~\ref{sec:hardware}).
+\end{itemize}
+
+\section{Background}\label{sec:background}
+\paragraph{Kalypso.} Kalypso~\cite{kalypso} is a relational LLM serving layer built on vLLM. A client submits a plan and an input table. Kalypso fuses consecutive tuple-at-a-time operators into stages, runs each row through a stage as a task, and pipelines tasks across stages. A memory-aware scheduler splits the KV-cache budget between stages. Its prompt layout puts the row before the instruction, so the prefix cache reuses a row's KV state across consecutive operators. A join fans each left row out into one task per candidate, and each task issues its own request.
+
+\paragraph{Block joins.} Trummer~\cite{trummer} places batches from both relations in one prompt and gives a token-cost model for choosing the number of tuples from each side. It optimises tokens, at the level of one operator; on a local GPU, prefill and decode cost different amounts, request size affects batching, and a join block that is cheap in isolation may delay the next operator.
+
+\paragraph{Vectorised execution.} Vectorised databases~\cite{monetdb} pass vectors of tuples between operators. Block operators go further: the whole block is the input of one model invocation, so one row's answer can be dropped, invented, or influenced by another row, and correctness must be checked.

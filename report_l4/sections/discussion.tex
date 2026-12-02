@@ -1,0 +1,34 @@
+\section{Discussion and limitations}\label{sec:discussion}
+
+\paragraph{Answers to the research questions.}
+\emph{RQ1 (when do blocks help?)} Blocks pay off when they remove repeated \emph{uncached} prefill and add few output tokens: a $1\times j$ join with a long left row and short candidates (30--38\% faster than per pair alone on the L4 and 29--38\% on the L40S; 10--36\% across fanouts). They do not pay off for filters and maps over independent rows on a GPU that batches well: vLLM's prefix cache already shares the instruction and the row across per-row requests, while a block reply decodes serially. Blocks always cut the number of requests (e.g.\ 408 $\to$ 24 for the join, 128 $\to$ 7 for the MEDEC pipeline), which matters when requests are what is billed or rate-limited, as with a hosted API; on a local GPU, latency follows uncached prefill and serial decode, not requests.
+
+\emph{RQ2 (how to manage blocks through a pipeline?)} Pipelining helps (faster than materialized in 15 of 15 settings on the L4, 14 of 15 on the L40S), and helps more on the slower GPU. Fixed boundaries with conversation continuation reliably raise prefix-cache reuse (51--65\% hit rate) and cut prefill (up to 19\%), but carry dead rows; re-forming keeps blocks dense but re-prefills survivors. Keep blocks when most rows survive: fixed boundaries won clearly at 75\% selectivity on both GPUs. The converse (re-form when few survive) and the threshold policy's lead, which the L40S runs suggested, were within noise and did not hold on the L4. After a join, laying re-formed pair blocks out like the join prompt preserves the expensive shared prefix, which makes the policy choice almost free.
+
+\paragraph{Limitations.} (1) One small model (Qwen3-4B) on two GPUs of the same generation, with workloads of 64 notes and 24 contracts. Even on the 24\,GB L4 the KV cache was at most half full (52\%), so the memory-admission path and the effect of larger reservations on concurrency were exercised but never binding. That the best block size transfers between GPUs rests on two GPUs with the same compute-to-bandwidth balance (Section~\ref{sec:hardware}). (2) Block prompts change answers: agreement with per row falls as blocks grow, and reordering rows within a block changes a small model's answers, which masked the effect of survival-aware ordering. (3) The flush timeout matters for streams that arrive over time; our inputs are available at once. (4) Our $k=1$ path is our own prompt format, not Kalypso's, so it is a second per-row baseline rather than identical to (a). (5) Guided decoding with xgrammar guarantees well-formed JSON but costs 13--25\% latency on the join (14--32\% on the L40S) and more on maps, and turns a truncated reply into a total loss; the strict text contract was faster and degraded more gracefully.
+
+\paragraph{Future work.} Using the latency model (Section~\ref{sec:latmodel}) inside Kalypso to choose $k$ and $j$ per operator from a sample of rows; modelling pipeline overlap and memory pressure explicitly; blocking that is aware of the shared prefix (block only the short side); compact output formats (bit strings for filters) to shorten decode; and accuracy-aware block sizing with a stronger model.
+
+\section{Reproducing the results}
+\begin{small}
+\begin{verbatim}
+python experiments/prepare_data.py   # inputs
+python -m pytest tests/block ...     # 55 CPU tests
+export KALYPSO_GPU=L4 KALYPSO_RESULTS=results_l4 \
+  KALYPSO_REPORT=report_l4
+python experiments/run.py --smoke    # one GPU
+python experiments/run.py --wave core core2 \
+  isolated selectivity selectivity2 fanout \
+  linger linger2 ordering ordering2 recovery \
+  --repeats 2 --core-repeats 3 --resume
+python experiments/analyze.py && \
+  python experiments/figures.py && \
+  python experiments/tables.py
+python experiments/latency_model.py
+python experiments/compare_hw.py  # L40S vs L4
+\end{verbatim}
+\end{small}
+Raw L4 results (every call's trace) are in \code{experiments/results\_l4/<wave>/runs.jsonl}, the L40S results in \code{experiments/results/}; \code{summary.csv} has one row per setting. \code{--resume} skips runs already saved, so an interrupted launch can be continued.
+
+\section{Team contributions}
+\small All members contributed to the proposal. This final implementation, the experiment harness and the L40S report were completed on the \code{block-ops-v2} branch, and this L4 edition on \code{block-ops-l4}, by Shri Venkatakrishnan Vasudevan, building on the team's earlier milestones (Shivansh Chhawri: block operator design and the Milestone~3 study; Yash Pathak: measurement harness and block join prototypes; Romasha Guin: prompt templates and accuracy scoring; Justin Ly: Trummer cost-model calculator and figures).

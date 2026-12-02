@@ -1,0 +1,41 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{siunitx}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{8pt plus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt}{3pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\captionsetup{font=small,labelfont=bf}
+
+\title{Block Semantic Operators for Kalypso:\\Evaluating Many Tuples per LLM Call in Pipelined Semantic Queries\\[4pt]\large Final report, L4 edition: the full study on a 24\,GB GPU}
+\author{Shivansh Chhawri, Yash Pathak, Romasha Guin, Justin Ly, Shri Venkatakrishnan Vasudevan\\
+\small CS692S Systems for Machine Learning, Prof.\ Marco Serafini, Fall 2026}
+\date{}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/intro}
+\input{sections/design}
+\input{sections/eval}
+\input{sections/trummer}
+\input{sections/hardware}
+\input{sections/discussion}
+
+\begin{thebibliography}{9}\small
+\bibitem{lotus} L.~Patel, S.~Jha, M.~Pan, H.~Gupta, P.~Asawa, C.~Guestrin, M.~Zaharia. Semantic Operators and Their Optimization: Enabling LLM-Based Data Processing with Accuracy Guarantees in LOTUS. PVLDB 18(11), 2025.
+\bibitem{kalypso} H.~Son, M.~A.~Islam, H.~G.~Cao, H.~Guan, M.~Serafini. Kalypso: Relational LLM Serving. arXiv:2607.23815, 2026.
+\bibitem{trummer} I.~Trummer. Implementing Semantic Join Operators Efficiently. arXiv:2510.08489, 2025.
+\bibitem{monetdb} P.~Boncz, M.~Zukowski, N.~Nes. MonetDB/X100: Hyper-Pipelining Query Execution. CIDR, 2005.
+\bibitem{cnli} Y.~Koreeda, C.~D.~Manning. ContractNLI: A Dataset for Document-level Natural Language Inference for Contracts. Findings of EMNLP, 2021.
+\bibitem{medec} A.~Ben~Abacha et al. MEDEC: A Benchmark for Medical Error Detection and Correction in Clinical Notes. arXiv:2412.19260, 2024.
+\end{thebibliography}
+\end{document}

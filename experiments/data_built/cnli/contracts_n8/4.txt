@@ -1,0 +1,30 @@
+VOLUMETRIC TOMOGRAPHY CONSORTIUM
+NON-DISCLOSURE AGREEMENT
+This Agreement, effective as of ____________, 199_, is by and between GENERAL MOTORS CORPORATION, having a place of business at _______________, Michigan ("GM"), and _______________________________, having a place of business at ______________________ ("Other Participant").
+RECITALS:
+A. GM and Other Participant, together with others, are partial to a Collaboration Agreement under which they will conduct joint research on a Volumetric Computed Tomography System for characterizing critical objects three dimensionally in automotive applications (the "Project") in conjunction with the National Institute of Standards and Technology's ATP Program.
+B. In connection with their specific work on the Project described in Task ______ of the Statement of Work for the Project, each ("Discloser") of GM and Other Participant desires to share with the other ("Recipient") certain specific Proprietary Information of the Discloser which the Recipient desires to receive and use in confidence for the specific purpose ("Purpose") of performing Recipient's work on the Project.
+C. The specific type of Proprietary Information to be disclosed by GM is as follows: ____________________________________________________________________, and the Specific type of Proprietary Information to be disclosed by Other Participant is as follows: ____________________________________________________.
+D. Unless extended by the mutual written agreement of the parties, all disclosures pursuant to this Agreement shall be me during the period of ______, 199_ to _______, 199_.
+NOW, THEREFORE, GM and Other Participant agree as follows:
+1. As used herein, the term "Proprietary Information" means trade secrets or confidential commercial, technical and/or financial information of the Discloser whether developed outside of the Project or in connection with the Project, except information which the Recipient can show:
+(a) was in the public domain prior to the Recipient's receipt of the same hereunder, or which subsequently becomes part of the public domain (by publication or otherwise) other than by the wrongful act of the Recipient; or
+(b) was developed by the Recipient and in the Recipient's possession prior to the Recipient's receipt of the same from said Discloser hereunder; or
+(c) was rightfully received by the Recipient from a third person who did not acquire the same directly or indirectly from said Discloser, and who did not require or no longer requires the Recipient to hold the same in confidence; or
+(d) is independently developed by or for the Recipient by someone who had no access to the proprietary information received from said Discloser hereunder;
+it being understood that specific information received hereunder shall not be deemed to be within any of the above exceptions merely because the same is embraced by more general information within one of said exceptions, nor shall any combination of features be considered within any of said exceptions merely because the individual features, separately considered, are within said exceptions.
+2. With respect to all Discloser's Proprietary Information which is initially disclosed in writing marked "[DISCLOSER'S NAME] PROPRIETARY" or which, if initially orally disclosed and identified as proprietary, is confirmed to Recipient in such a writing within ten [10]] business days after its initial disclosure hereunder, Recipient agrees that (a) Recipient will use reasonable efforts (which shall be not less than the same degree of care as Recipient uses with respect to its own Proprietary Information) to prevent the disclosure of the same to third persons, and (b) Recipient will use the same exclusively for the Purpose, unless and until Discloser authorizes any other disclosure or use in writing. Further, Recipient will only disclose Proprietary Information within its company to those of its employees who have a need to know the sane for the Purpose, and who have agreed to be bound by the use and disclosure restrictions contained herein.
+3. Each Recipient's obligations under this Agreement with respect to a particular increment of the Discloser's Proprietary Information shall continue for a period which is either (a) _____ [__] years after Recipient's initial receipt of said increment hereunder, or (b) _____ [__] years after the completion or other termination of the Project, whichever of (a) or (b) is longer.
+4. Nothing in this Agreement shall be construed to prohibit or restrict Recipient's use or disclosure of information received from a third party who Recipient reasonably believes did not receive such information (directly or indirectly) from Discloser.
+5. This Agreement shall be governed by and interpreted in accordance with the laws of New York, not including any conflicts of law rules which may direct the application of the laws of any other jurisdiction.
+IN WITNESS WHEREOF, each of GM and the Other Participant have caused this Agreement to be executed by its duly authorized representative.
+GENERAL MOTORS CORPORATION [OTHER PARTICIPANT]
+By: /s/ THOMAS G. STEPHENS By:
+---------------------------- ----------------------------
+Name: Thomas G. Stephens Name:
+---------------------------- ----------------------------
+Title: Vice President Title:
+---------------------------- ----------------------------
+Date: 11/29/95 Date:
+---------------------------- ----------------------------
+-32-

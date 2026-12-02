@@ -1,7 +1,0 @@
-{
-  "model": "Qwen/Qwen3-4B",
-  "base": "http://localhost:8000",
-  "kv_tokens": 32560,
-  "reps": 3,
-  "started": "2026-11-01 14:24:48"
-}

@@ -235,12 +235,9 @@ ep_kernels_workspace/
 !vllm/benchmarks/lib/
 
 vllm/kalypso/data/json
+medec/
 
-# Experiment results are committed, including their CSV files
-!experiments/**/*.csv
-
-# Full benchmark datasets from the README's Google Drive folder (see experiments/README.md)
-/medec/
-
-# M3 sweep: raw per-run replies are committed gzipped (.json.gz) only
-experiments/sweep_m3/results/*/*.r[0-9].json
+# experiment logs and local report previews
+experiments/*.log
+experiments/results/report_pages/
+__pycache__/

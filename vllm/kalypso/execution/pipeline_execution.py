@@ -4,9 +4,8 @@ import time
 
 from vllm.kalypso.budget import KVMemoryManager
 from vllm.kalypso.context import RetryTaskResult
-from vllm.kalypso.execution import query_stats
 # from vllm.kalypso.controller.map_estimator import MapRatioEstimator
-from vllm.kalypso.controller.stage import BlockResult, BlockTask, Task
+from vllm.kalypso.controller.stage import Task
 from vllm.kalypso.sem_ops import OpBehavior, ops
 
 
@@ -311,28 +310,6 @@ class AsyncPipelineExecutor:
         #     )
         #     task.ctx.state.retry_max_tokens = max_tokens
 
-        def take_admitted(stage, unit):
-            # Remove what was just admitted from the queue. For an ordinary
-            # Task this is the old record_input + pop_task. A block counts
-            # each of its rows as a stage input, except rows coming back from
-            # a block (survivors of a split, recovery rows): they were counted
-            # when their first block was admitted (10-26 review, finding 4).
-            rows = unit.rows if isinstance(unit, BlockTask) else [unit]
-            for row in rows:
-                if not row.reentry:
-                    record_input(stage.stage_id)
-            stage.take_waiting(unit)
-
-        def count_dropped_unanswered(op):
-            # Rows a block operator still couldn't answer when re-asked alone
-            # are dropped; count them in the query's stats under the operator
-            # (execution/query_stats.py). The M1 class counters count these
-            # drops themselves (BlockSemFilter._record, keys format).
-            stats = query_stats.current_query()
-            if stats is not None:
-                counters = stats.counters.setdefault(query_stats.op_label(op), {})
-                counters["dropped_unanswered"] = counters.get("dropped_unanswered", 0) + 1
-
         async def launch_ready_tasks():
             launched = False
 
@@ -342,22 +319,12 @@ class AsyncPipelineExecutor:
                     if task is None:
                         break
 
-                    # At a block operator, the head row is admitted together
-                    # with the rows waiting behind it, as one BlockTask.
-                    # Otherwise this is the head task itself.
-                    task = stage.admission_unit(task)
-
                     # refresh_retry_max_tokens(stage, task)
                     if await stage.accept(task, self.manager) is None:
-                        # Remember that this stage has work that doesn't fit:
-                        # the block strategy's memory-pressure check reads it
-                        # (controller/strategy.py; BLOCK_OPERATORS.md §4b). Nothing
-                        # else reads it, so per-row scheduling is unchanged.
-                        stage.admission_blocked = True
                         break
 
-                    stage.admission_blocked = False
-                    take_admitted(stage, task)
+                    record_input(stage.stage_id)
+                    stage.pop_task()
                     log_running_tasks(
                         f"start task={task.task_id} stage={stage.stage_id}"
                     )
@@ -375,12 +342,8 @@ class AsyncPipelineExecutor:
                 if task is None:
                     continue
 
-                # Same block formation as launch_ready_tasks, so a block
-                # too big for the free budget still runs as a block once
-                # nothing else is running (M1 decision 4).
-                task = stage.admission_unit(task)
-                stage.admission_blocked = False
-                take_admitted(stage, task)
+                record_input(stage.stage_id)
+                stage.pop_task()
                 # refresh_retry_max_tokens(stage, task)
                 await stage.force_accept(task, self.manager)
                 log_running_tasks(
@@ -430,67 +393,6 @@ class AsyncPipelineExecutor:
                         f"finish task={task.task_id} stage={stage.stage_id}"
                     )
                     raise
-
-                if isinstance(result, BlockResult):
-                    # A block finished its span, or split, or ended with no
-                    # live rows (controller/stage.py, Stage.run_block; design
-                    # note BLOCK_OPERATORS.md §3, §4). Its
-                    # reservation covered the block's calls only, so release
-                    # it now; each row that goes on reserves its own budget
-                    # when it's admitted again.
-                    await stage.release_budget(budget, self.manager)
-
-                    # Passed: continue alone at the operator after the last
-                    # one the block ran, with the row's own trackers. If that
-                    # operator is a block operator (the block split, §4),
-                    # admission packs these rows into new blocks there. Their
-                    # normal priority, -(offset + op_index), queues them ahead
-                    # of rows waiting at earlier operators, so survivors move
-                    # on before new blocks form at the first one. A fresh Task
-                    # (not RetryTaskResult) keeps them out of the retry counts;
-                    # `reentry` keeps them out of the stage-input count (they
-                    # were counted when the block was admitted). If the block
-                    # ran up to the stage's last operator, the row re-enters at
-                    # op_index == len(operators), runs nothing, and leaves
-                    # through the normal stage-exit path below.
-                    for row, op_index in result.passed:
-                        stage.enqueue(Task(
-                            ctx=row.ctx,
-                            stage_index=row.stage_index,
-                            trackers=row.trackers,
-                            op_index=op_index,
-                            reentry=True,
-                        ))
-
-                    # Failed: dropped, exactly like a row whose filter
-                    # returned False in per-row Kalypso.
-                    for row in result.failed:
-                        await finalize_task(row)
-
-                    # Unanswered: re-ask once on its own, at the operator that
-                    # left it unanswered. If it was already that retry, drop
-                    # it so a row can't loop, and count the drop.
-                    for row, op_index in result.unanswered:
-                        if row.block_retry:
-                            count_dropped_unanswered(stage.operators[op_index])
-                            await finalize_task(row)
-                        else:
-                            stage.enqueue(Task(
-                                ctx=row.ctx,
-                                stage_index=row.stage_index,
-                                trackers=row.trackers,
-                                op_index=op_index,
-                                block_retry=True,
-                                reentry=True,
-                            ))
-
-                    log_running_tasks(
-                        f"finish block task={task.task_id} stage={stage.stage_id} "
-                        f"rows={len(task.rows)} passed={len(result.passed)} "
-                        f"failed={len(result.failed)} unanswered={len(result.unanswered)}"
-                    )
-                    await rebalance_stage_capacity()
-                    continue
 
                 if isinstance(result, RetryTaskResult):
                     if self.LOG_RETRY_TRACE:

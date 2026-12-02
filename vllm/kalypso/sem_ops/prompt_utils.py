@@ -114,31 +114,6 @@ def get_prompt(instruction, data, op=OpName.SEM_FILTER):
     return get_system_prompt() + data + get_task_prompt(instruction=instruction, op=op)
 
 
-# Per-row layouts (BLOCK_OPERATORS.md §5, §11).
-# "kalypso" (the default): the row first, the task after it.
-# "condition_first" (opt-in baseline): the FIRST operator to touch a row puts
-# its task and condition before the row, so every row's call shares them in
-# the prefix cache; every later operator appends its task to the row's
-# conversation as Kalypso does, so the row is reused too. Requires operators
-# to keep their own turn in the row's history (SemFilter does so in this mode).
-LAYOUTS = ("kalypso", "condition_first")
-
-
-def condition_first_prompt(instruction, data, op=OpName.SEM_FILTER):
-    """A per-row prompt in the "condition_first" layout (see LAYOUTS)."""
-    data = data if "system" in data[0]["role"] else get_system_prompt() + data
-    if any(message["role"] == "assistant" for message in data):
-        # Not the first operator on this row: append, as Kalypso does.
-        return data + get_task_prompt(instruction=instruction, op=op)
-    task = {
-        "role": "user",
-        "type": "text",
-        "content": "TASK:\n" + _build_operation_prompt(instruction, op=op),
-    }
-    answer = {"role": "user", "type": "text", "content": "ANSWER:\n"}
-    return [data[0], task] + data[1:] + [answer]
-
-
 def add_assistant_prompt(prompt, output_text):
     output_template = [{
         "role": "assistant",

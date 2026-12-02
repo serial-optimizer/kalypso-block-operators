@@ -1,6 +1,6 @@
 from .base import BaseOp, OpBehavior, OpName
-from .filters import BlockSemFilter, BlockSemJoin, CascadeOperator, ICPFilter, SemFilter
-from .map import BlockSemMap, SemMap
+from .filters import CascadeOperator, ICPFilter, SemFilter
+from .map import SemMap
 from .joins import CartesianProduct, IndexedCartesianProduct, IndexedSearch
 from .classify import SemClassify
 from .reducers import SemAgg, SemTopK
@@ -10,9 +10,6 @@ __all__ = [
     "OpBehavior",
     "OpName",
     "SemFilter",
-    "BlockSemFilter",
-    "BlockSemJoin",
-    "BlockSemMap",
     "ICPFilter",
     "SemMap",
     "CartesianProduct",

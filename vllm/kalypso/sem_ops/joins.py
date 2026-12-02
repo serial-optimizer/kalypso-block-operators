@@ -1,6 +1,5 @@
 import asyncio
 import math
-from itertools import count
 import os
 from typing import Any, List
 
@@ -23,11 +22,6 @@ from vllm.kalypso.budget import KVMemoryManager
 from vllm.kalypso.controller.map_estimator import MapRatioEstimator
 from vllm.kalypso.execution.pipeline_execution import BlockingExecutor
 
-# One number per fanned-out left row (ExecutionState.parent_id; BLOCK_OPERATORS.md
-#  §1, §8). Shared by both fanout operators so
-# a number is never reused within the server's lifetime.
-_PARENT_IDS = count()
-
 
 class CartesianProduct(BaseOp):
     def __init__(self, right_table, position=-1):
@@ -36,7 +30,6 @@ class CartesianProduct(BaseOp):
 
     def __call__(self, ctx):
         out = []
-        parent_id = next(_PARENT_IDS)
 
         for right in self.right_table:
             base_input = SemanticInput(
@@ -50,8 +43,8 @@ class CartesianProduct(BaseOp):
                     raw_request=ctx.state.raw_request,
                     pin_req_id=None,
                     executor=ctx.state.executor,
-                    parent_id=parent_id,
-                    parent_idx=ctx.state.idx,
+                    idx=ctx.state.idx,
+                    right_idx=right.state.idx,
                 ),
                 )
             out.append(new_ctx)
@@ -147,7 +140,6 @@ class IndexedCartesianProduct(BaseOp):
             ]
 
         out = []
-        parent_id = next(_PARENT_IDS)
         for row in ranked_rows:
             metadata = row.get("metadata", [])
             if len(metadata) < 2:
@@ -168,8 +160,6 @@ class IndexedCartesianProduct(BaseOp):
                     executor=ctx.state.executor,
                     helper_score=score,
                     idx=ctx.state.idx,
-                    parent_id=parent_id,
-                    parent_idx=ctx.state.idx,
                 ),
             )
             out.append(new_ctx)

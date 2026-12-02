@@ -1,7 +1,5 @@
-import json
 import random
 
-from vllm.kalypso.execution import query_stats
 from vllm.kalypso.sem_ops import OpBehavior, OpName, ops
 from vllm.kalypso.query import Query
 from vllm.kalypso.data import data
@@ -9,9 +7,6 @@ from vllm.kalypso.budget import KVMemoryManager
 from vllm.kalypso.execution.pipeline_execution import PlanExecutor
 from vllm.kalypso.controller.map_estimator import MapRatioEstimator
 from .stage import Stage, Task, stage_builder
-from .strategy import default_max_block_tokens, make_policy
-from . import autobatch
-from vllm.kalypso.sem_ops.prompt_utils import get_system_prompt
 
 class SemanticPlan:
     ESTIMATED_CTX_SAMPLE_SIZE = 100
@@ -95,11 +90,6 @@ class SemanticPlan:
                     stage.estimate_budget(Task(ctx=ctx, stage_index=0))
                     for ctx in sampled_ctxs
                 ]
-                # A stage with block operators must be able to admit one whole
-                # block, not just one row (10-26 review, finding 2; design
-                # note BLOCK_OPERATORS.md §6): add the
-                # reservation of a sample block at each block operator.
-                budgets.extend(stage.sample_block_budgets(sampled_ctxs))
                 if budgets:
                     stage_min_caps[stage.stage_id] = max(budgets)
 
@@ -270,30 +260,6 @@ class SemanticPlan:
 
             return ops_list
 
-        def configure_block(op, args):
-            # The strategy settings of a block operator (BLOCK_OPERATORS.md §4, §4a,
-            # §7): what happens to a block after this operator when the next
-            # one is also a block operator (`reform`: "cost" by default,
-            # "never", "always", or a threshold in [0, 1]), and the token cap
-            # on a block formed here (`max_block_tokens`, default 90% of
-            # KALYPSO_MAX_MODEL_LEN).
-            op.reform_policy = make_policy(args.get("reform"))
-            op.max_block_tokens = args.get("max_block_tokens")
-            return op
-
-        def refuse_block_with_cascade(args):
-            # 10-26 review, finding 4: a cascade used to win over block_size
-            # silently. There is no block cascade, so refuse the combination.
-            cascade = args.get("cascade", False) or args.get("llm_cascade", False)
-            icp_filter = (
-                args.get("icp_low_threshold") is not None
-                and args.get("icp_high_threshold") is not None
-            )
-            if args.get("block_size") is not None and (cascade or icp_filter):
-                raise ValueError(
-                    "block_size can't be combined with a cascade or an ICP filter"
-                )
-
         physical = []
 
         for idx, node in enumerate(logical_ops):
@@ -301,7 +267,6 @@ class SemanticPlan:
             args = node.get("args", {})
 
             if name == OpName.SEM_FILTER:
-                refuse_block_with_cascade(args)
                 if args.get("cascade", False) or args.get("llm_cascade", False):
                     physical.append(
                         ops.CascadeOperator(
@@ -315,59 +280,22 @@ class SemanticPlan:
                             position=idx,
                         )
                     )
-                elif args.get("block_size") is not None:
-                    # Block filter: one LLM call per block of rows
-                    # (BLOCK_OPERATORS.md; its M1 decisions for
-                    # the keys format). It stays TUPLE_INDEPENDENT, so build()
-                    # still fuses it into the same stage as the operators
-                    # after it. Its output budget is computed per block, so the
-                    # query's max_tokens is not passed on.
-                    physical.append(configure_block(
-                        ops.BlockSemFilter(
-                            instruction=args["prompt"],
-                            block_size=args["block_size"],
-                            position=idx,
-                            answer_format=args.get("answer_format", "select"),
-                        ),
-                        args,
-                    ))
                 else:
-                    # No block_size: Kalypso's per-row filter, unchanged.
                     physical.append(
                         ops.SemFilter(
                             instruction=args["prompt"],
                             max_tokens=args.get("max_tokens", 8),
-                            position=idx,
-                            # Opt-in baseline options (BLOCK_OPERATORS.md §11);
-                            # defaults are Kalypso's filter, unchanged.
-                            strict_parse=args.get("strict_parse", False),
-                            layout=args.get("layout", "kalypso"),
+                            position=idx
                         )
                     )
 
             elif name == OpName.SEM_MAP:
-                if args.get("block_size") is not None:
-                    # Block map: one call per block, one 'Row <n>: <answer>'
-                    # line per live row (BLOCK_OPERATORS.md §1, §8). Its answer
-                    # budget per row is fixed per operator
-                    # (answer_tokens_per_row), not planned per row.
-                    physical.append(configure_block(
-                        ops.BlockSemMap(
-                            instruction=args["prompt"],
-                            block_size=args["block_size"],
-                            answer_tokens_per_row=args.get("answer_tokens_per_row"),
-                            position=idx,
-                        ),
-                        args,
-                    ))
-                else:
-                    physical.append(
-                        ops.SemMap(
-                            instruction=args["prompt"],
-                            position=idx,
-                            layout=args.get("layout", "kalypso"),
-                        )
+                physical.append(
+                    ops.SemMap(
+                        instruction=args["prompt"],
+                        position=idx
                     )
+                )
 
             elif name in (OpName.SEM_CLASSIFY):
                 physical.append(
@@ -395,7 +323,6 @@ class SemanticPlan:
                 )
 
             elif name == OpName.JOIN:
-                refuse_block_with_cascade(args)
                 icp = args.get("icp", False)
                 icp_oracle_fallback = args.get("icp_oracle_fallback", False)
                 right_table = (
@@ -464,29 +391,11 @@ class SemanticPlan:
                             position=idx,
                         )
                     )
-                elif args.get("block_size") is not None:
-                    # 1 x j block join (BLOCK_OPERATORS.md §1, §8): replaces the
-                    # per-pair filter after the fanout. The fanout gives the
-                    # pairs of each left row one parent_id, and the operator's
-                    # group_key makes every block one left row x up to
-                    # block_size right rows.
-                    physical.append(configure_block(
-                        ops.BlockSemJoin(
-                            instruction=args["instruction"],
-                            block_size=args["block_size"],
-                            position=idx,
-                        ),
-                        args,
-                    ))
                 else:
                     physical.append(
                         ops.SemFilter(
                             instruction=args["instruction"],
-                            position=idx,
-                            # The per-pair join filter takes the strict parse
-                            # too (BLOCK_OPERATORS.md §11); its layout stays
-                            # Kalypso's (the pair's history, contract first).
-                            strict_parse=args.get("strict_parse", False),
+                            position=idx
                         )
                     )
 
@@ -583,55 +492,27 @@ class SemanticPlan:
         
 
     async def execute(self, raw_request, query: Query):
-        
+        if getattr(query, "block", None) is not None:
+            # Block operators (vllm/kalypso/block): the whole plan runs on the
+            # streaming block pipeline; the route returns its result.
+            from vllm.kalypso.block.kalypso_adapter import execute_block_query
+            raw_request.state.kalypso_block_result = await execute_block_query(
+                raw_request, query, self.executor.model)
+            return []
+
         ctxs = list(data._data_source(raw_request, query.data_path, self.executor))
         MapRatioEstimator.instance()
-        # block_size "auto" (controller/autobatch.py): resolved from this
-        # query's rows before the plan is built. Without "auto" the ops are
-        # passed through unchanged.
-        logical_ops, auto_decisions = query.ops, []
-        if any(node.get("args", {}).get("block_size") == "auto" for node in query.ops):
-            manager = KVMemoryManager.get_instance()
-            logical_ops, auto_decisions = autobatch.resolve(
-                query.ops, ctxs, manager.token_length, default_max_block_tokens(),
-                system_tokens=manager.token_length(get_system_prompt()[0]["content"]),
-            )
-            print(f"[query] auto block sizes: {json.dumps(auto_decisions)}")
-        physical_ops = self.parse_ops(logical_ops)
+        physical_ops = self.parse_ops(query.ops)
         plan = self.build(ctxs, physical_ops)
         self.print_plan(plan)
 
         ops.ICPFilter.reset_stats()
         ops.CascadeOperator.reset_stats()
-        ops.BlockSemFilter.reset_stats()
-        # Per-query measurements (execution/query_stats.py; BLOCK_OPERATORS.md
-        #  §9). Set before the plan runs so
-        # every scheduler task inherits this query's stats; reset in
-        # `finally` so a failed query doesn't leave them in the context.
-        stats, stats_token = query_stats.start_query()
-        if auto_decisions:
-            stats.counters["auto_block_size"] = auto_decisions
-        try:
-            out, _ = await self.plan_executor.execute(ctxs, plan)
-        finally:
-            query_stats.end_query(stats_token)
+        out, _ = await self.plan_executor.execute(ctxs, plan)
         MapRatioEstimator.instance().reset()
         icp_stats = ops.ICPFilter.get_stats()
         if icp_stats["called"] > 0:
             print(f"[query] ICPFilter stats={icp_stats}")
-        block_stats = ops.BlockSemFilter.get_stats()
-        if block_stats["requests"] > 0:
-            # The same log line as before the per-query stats existed.
-            print(f"[query] BlockSemFilter stats={block_stats}")
-            stats.counters["BlockSemFilter"] = block_stats
-        query_summary = stats.to_dict()
-        print(f"[query] stats={json.dumps(query_summary)}")
-        # Hand the stats to the HTTP route, which adds them to the response
-        # (entrypoints/openai/api_server.py, semantic query route). Request
-        # objects carry a per-request `state`; tests pass raw_request=None.
-        request_state = getattr(raw_request, "state", None)
-        if request_state is not None:
-            request_state.kalypso_stats = query_summary
         cascade_stats = ops.CascadeOperator.get_stats()
         if cascade_stats["called"] > 0:
             print(f"[query] CascadeOperator stats={cascade_stats}")

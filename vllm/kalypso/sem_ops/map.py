@@ -5,13 +5,9 @@ from typing import Any, List
 
 import requests
 
-from . import block_prompt
 from .base import BaseOp, OpBehavior, OpName
-from .block_base import BlockOpMixin
 from .prompt_utils import (
-    LAYOUTS,
     add_assistant_prompt,
-    condition_first_prompt,
     get_data_prompt,
     get_prompt,
     get_system_prompt,
@@ -40,20 +36,12 @@ class SemMap(BaseOp):
         unpin=False,
         position=-1,
         predicate=False,
-        layout="kalypso",
     ):
         super().__init__(
             behavior=OpBehavior.TUPLE_INDEPENDENT,
             position=position,
             predicate=predicate,
         )
-        # Per-row layout (BLOCK_OPERATORS.md §5,
-        # §11): "kalypso" (row first, the default) or "condition_first"
-        # (opt-in baseline; only changes the prompt when this map is the first
-        # operator on the row, since a map always keeps its turn anyway).
-        if layout not in LAYOUTS:
-            raise ValueError(f"layout must be one of {LAYOUTS}")
-        self.layout = layout
         self.instruction = instruction
         self.max_tokens = max_tokens
         self.expand = expand
@@ -77,8 +65,6 @@ class SemMap(BaseOp):
         return int(ratio * prompt_token_len) if ratio else int(prompt_token_len)  #1
 
     def _build_prompt(self, ctx):
-        if self.layout == "condition_first":
-            return condition_first_prompt(self.instruction, ctx.input.data, op=OpName.SEM_MAP)
         return get_prompt(self.instruction, ctx.input.data, op=OpName.SEM_MAP)
     
 
@@ -213,79 +199,3 @@ class SemMap(BaseOp):
             result,
             result.output[-1].get(str(self.__class__), ""),
         )
-
-
-class BlockSemMap(BlockOpMixin, SemMap):
-    """Semantic map that answers for a block of rows in ONE LLM call.
-
-    Design note: BLOCK_OPERATORS.md §1 (map results of
-    per row won in every measured setting, because a block's answers decode
-    one after another), §3 (continuation) and §8 (format).
-
-    Reply format: one 'Row <n>: <answer>' line per live row, then DONE.
-    The map-specific task text ("answer separately for EVERY row") matters:
-    with the per-row instruction alone the model answered once per block
-    (measured).
-
-    Output budget: `answer_tokens_per_row` per row (plus the "Row <n>: "
-    overhead). It is fixed per operator, not planned from MapRatioEstimator
-    like SemMap's, because a block's budget must cover k answers at once and
-    a cut-off reply leaves its last rows unanswered (recovered one by one).
-    Measured settings used 12 for sentence IDs and 128 for rewritten sentences.
-
-    An answered row leaves as a per-row SemMap would leave it: its history
-    gets this map's question and the answer (so a later per-row operator, e.g.
-    MEDEC's map 2, sees map 1's answer), and one output entry. A row with no
-    answer is left untouched for recovery.
-    """
-
-    BLOCK_KIND = block_prompt.MAP
-    DEFAULT_ANSWER_TOKENS_PER_ROW = 32
-
-    def __init__(self, instruction, block_size, answer_tokens_per_row=None, position=-1):
-        block_size = self._check_block_args(block_size)
-        self.answer_tokens_per_row = int(
-            answer_tokens_per_row or self.DEFAULT_ANSWER_TOKENS_PER_ROW
-        )
-        super().__init__(
-            instruction=instruction,
-            max_tokens=self.answer_tokens_per_row,
-            position=position,
-        )
-        self.block_size = block_size
-
-    def noun_for(self, ctxs):
-        return "row"
-
-    def group_key(self, ctx):
-        """Ordinary rows (parent_id None) mix freely; rows from a join fanout
-        are grouped by parent, so a re-formed block of them sends the
-        parent's history once (block_layout; BLOCK_OPERATORS.md §4b, finding 4)."""
-        return ctx.state.parent_id
-
-    def first_turn(self, ctxs):
-        prefix, texts = self.block_layout(ctxs)
-        return prefix + [
-            block_prompt.rows_turn(block_prompt.MAP, self.instruction, texts)
-        ]
-
-    def reply_budget(self, n):
-        return block_prompt.map_max_tokens(n, self.answer_tokens_per_row)
-
-    def parse(self, text, positions, truncated):
-        return block_prompt.parse_lines(text, positions, truncated=truncated)
-
-    async def apply_answer(self, ctx, answer):
-        # The same history a per-row SemMap leaves: its prompt (the row's
-        # history + this map's task) followed by the answer.
-        prompt = get_prompt(self.instruction, ctx.input.data, op=OpName.SEM_MAP)
-        ctx.input.data, _ = add_assistant_prompt(prompt, answer)
-        ctx.output.append({str(self.__class__): answer})
-        return True
-
-    def estimate_tokens(self, ctx):
-        # Per-row estimate (the planner's stage minimum): a block of one row.
-        return self.estimate_call_tokens([1], [ctx])
-
-    async def __call__(self, ctx, priority: int = 0):
-        return BlockOpMixin.__call__(self, ctx, priority)

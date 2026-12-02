@@ -17,3 +17,6 @@ class SemanticQueryRequest(BaseModel):
     # (already unambiguous) and for data_path (the file's own columns rule).
     text_column: str | None = None
     model_name: str | None = None
+    # Block operators (vllm/kalypso/block): query-level block settings. When
+    # set, the plan runs on the block pipeline instead of the per-row one.
+    block: dict[str, Any] | None = None

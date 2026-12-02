@@ -52,43 +52,36 @@ class SemanticQueryBuilder:
         self.model_name = model_name
         self.plan = []
 
-    # Each builder takes optional per-operator settings, passed through to
-    # parse_ops (BLOCK_OPERATORS.md): block_size, reform
-    # ("cost", "never", "always" or a threshold), max_block_tokens,
-    # answer_tokens_per_row (maps), strict_parse and layout (per-row
-    # baselines, §11). None values are left out.
-    @staticmethod
-    def _with(args, options):
-        args.update({key: value for key, value in options.items() if value is not None})
-        return args
-
-    def sem_filter(self, prompt: str, **options):
+    def sem_filter(self, prompt: str):
         self.plan.append(
             {
                 "op": "sem_filter",
-                "args": self._with({"prompt": prompt}, options),
+                "args": {
+                    "prompt": prompt,
+                },
             }
         )
         return self
 
-    def sem_join(self, instruction: str, right_table: str, **options):
-        # block_size=j runs the join as 1 x j blocks: one contract with up to
-        # j hypotheses per call (BlockSemJoin, BLOCK_OPERATORS.md §1, §8).
+    def sem_join(self, instruction: str, right_table: str):
         self.plan.append(
             {
                 "op": "join",
-                "args": self._with(
-                    {"instruction": instruction, "right_table": right_table}, options
-                ),
+                "args": {
+                    "instruction": instruction,
+                    "right_table": right_table,
+                },
             }
         )
         return self
 
-    def sem_map(self, prompt: str, **options):
+    def sem_map(self, prompt: str):
         self.plan.append(
             {
                 "op": "sem_map",
-                "args": self._with({"prompt": prompt}, options),
+                "args": {
+                    "prompt": prompt,
+                },
             }
         )
         return self
@@ -132,34 +125,14 @@ if __name__ == "__main__":
         str(DEFAULT_HYPOTHESIS_DIR),
     )
 
-    # Block settings per operator, all unset by default (Kalypso without blocks):
-    # CNLI_FILTER_BLOCK_SIZE, CNLI_JOIN_BLOCK_SIZE, CNLI_MAP_BLOCK_SIZE,
-    # CNLI_REFORM (cost | never | always | threshold), CNLI_MAX_BLOCK_TOKENS,
-    # CNLI_STRICT_PARSE=1 (per-row filters, §11).
-    def env_int(name):
-        value = os.environ.get(name)
-        return int(value) if value else None
-
-    reform = os.environ.get("CNLI_REFORM")
-    if reform not in (None, "cost", "never", "always"):
-        reform = float(reform)
-    common = dict(reform=reform, max_block_tokens=env_int("CNLI_MAX_BLOCK_TOKENS"))
-    strict = (os.environ.get("CNLI_STRICT_PARSE") == "1") or None
-
     query = (
         SemanticQueryBuilder(contract_dir, model_name=model_name)
-        .sem_filter(scenarios.CONTRACT_NLI_VALID_CONTRACT,
-                    block_size=env_int("CNLI_FILTER_BLOCK_SIZE"), strict_parse=strict, **common)
+        .sem_filter(scenarios.CONTRACT_NLI_VALID_CONTRACT)
         .sem_join(
             scenarios.CONTRACT_NLI_ENTAILMENT_JOIN,
             hypothesis_dir,
-            block_size=env_int("CNLI_JOIN_BLOCK_SIZE"), strict_parse=strict, **common,
         )
-        # A one-sentence explanation: 64 tokens per row is ample.
-        .sem_map(scenarios.CONTRACT_NLI_EXPLAIN_ENTAILMENT,
-                 block_size=env_int("CNLI_MAP_BLOCK_SIZE"),
-                 answer_tokens_per_row=64 if env_int("CNLI_MAP_BLOCK_SIZE") else None,
-                 **common)
+        .sem_map(scenarios.CONTRACT_NLI_EXPLAIN_ENTAILMENT)
     )
 
     result, latency = query.execute(endpoint)

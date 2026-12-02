@@ -42,21 +42,10 @@ class ExecutionState:
     predicate: bool = True
     helper_score: float | None = None
     idx: int = -1
+    right_idx: int = -1
     stage_id: int = -1
     retry_op_position: int = -1
     retry_max_tokens: int = 0
-    # Set on the children of a join fanout (CartesianProduct,
-    # IndexedCartesianProduct); None on every other row. See
-    # BLOCK_OPERATORS.md §1 and §8:
-    #   - parent_id: one unique number per left row that was fanned out, so
-    #     the block join (BlockSemJoin) can group the pairs of the same left
-    #     row into one 1 x j block, and results can be grouped after a join.
-    #     A counter, not id(ctx): the parent ctx can be freed while its
-    #     children still wait, and Python may reuse its id.
-    #   - parent_idx: the left row's own idx, for scoring (CartesianProduct
-    #     sets a child's idx to -1, so the parent's is lost otherwise).
-    parent_id: int | None = None
-    parent_idx: int | None = None
 
 
 @dataclass

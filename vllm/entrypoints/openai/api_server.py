@@ -703,11 +703,25 @@ async def semantic_query(
     print("data_path:")
     print(data_path)
     print("================================")
-    _query = query.Query(sem_request.ops, data_path)
+    _query = query.Query(sem_request.ops, data_path, block=sem_request.block)
     print('query called')
 
     processor = raw_request.app.state.query_processor
     out_ctxs = await processor.execute(raw_request, _query)
+
+    block_result = getattr(raw_request.state, "kalypso_block_result", None)
+    if block_result is not None:
+        elapsed = asyncio.get_running_loop().time() - started
+        return {
+            "request_id": uuid.uuid4().hex,
+            "model_name": processor.model_name,
+            "data_path": sem_request.data_path,
+            "ops": sem_request.ops,
+            "block": sem_request.block,
+            "num_output_rows": len(block_result["outputs"]),
+            "latency_sec": round(elapsed, 3),
+            **block_result,
+        }
 
     results = []
     for ctx in out_ctxs:
@@ -722,6 +736,7 @@ async def semantic_query(
         results.append(
             {
                 "idx": getattr(ctx.state, "idx", None),
+                "right_idx": getattr(ctx.state, "right_idx", None),
                 "input_context": getattr(ctx.input, "data", None),
                 "right_input_context": getattr(ctx.input, "right_data", None),
                 "outputs": outputs,
@@ -736,10 +751,6 @@ async def semantic_query(
         "ops": sem_request.ops,
         "num_output_rows": len(out_ctxs),
         "latency_sec": round(elapsed, 3),
-        # Per-query measurements set by SemanticPlan.execute (Kalypso,
-        # execution/query_stats.py; BLOCK_OPERATORS.md
-        #  §9). None if not set.
-        "stats": getattr(raw_request.state, "kalypso_stats", None),
         "results": results,
     }
 

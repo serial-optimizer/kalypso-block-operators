@@ -1,31 +1,11 @@
 # execution/vllm_executor.py
 import json
-import time
 from fastapi import Request
 from vllm.entrypoints.openai.protocol import CompletionRequest, ChatCompletionRequest
 from vllm.entrypoints.openai.api_server import create_completion, create_chat_completion
 from vllm.kalypso.pin_registry import PinnedRequestRegistry
 
-from . import query_stats
 from .executor import LLMExecutor, CompletionResult
-
-
-def _usage_fields(data):
-    """Token counts from an OpenAI-style reply's `usage`, as CompletionResult
-    keyword arguments (BLOCK_OPERATORS.md §9).
-
-    `prompt_tokens_details.cached_tokens` is the part of the prompt vLLM's
-    prefix cache served. vLLM only fills `prompt_tokens_details` when the
-    server runs with --enable-prompt-tokens-details; otherwise it is null and
-    cached_tokens stays None (unknown), not 0.
-    """
-    usage = data.get("usage") or {}
-    details = usage.get("prompt_tokens_details") or {}
-    return {
-        "prompt_tokens": usage.get("prompt_tokens"),
-        "cached_tokens": details.get("cached_tokens"),
-        "completion_tokens": usage.get("completion_tokens"),
-    }
 
 
 class VLLMExecutor(LLMExecutor):
@@ -45,23 +25,8 @@ class VLLMExecutor(LLMExecutor):
     def __init__(self, model: str):
         self.model = model
 
-    def _build_chat_request(
-        self,
-        message,
-        max_tokens,
-        pin,
-        priority,
-        structured_outputs=None,
-        sampling_overrides=None,
-    ):
-        # The arguments are collected in a dict so a caller can replace the
-        # sampling defaults (sampling_overrides, e.g. the block filter turns
-        # the penalties off) and constrain the output (structured_outputs,
-        # e.g. {"json": schema}; pydantic turns the dict into vLLM's
-        # StructuredOutputsParams, as it does for the same field over HTTP).
-        # Keep the vllm_xargs line below exactly as written:
-        # docker/kalypso/prepare.py rewrites it by string match for vLLM 0.29.
-        request_args = dict(
+    def _build_chat_request(self, message, max_tokens, pin, priority):
+        return ChatCompletionRequest(
             model=self.model,
             messages=message,
             max_tokens=min(max_tokens, 16384),
@@ -74,10 +39,6 @@ class VLLMExecutor(LLMExecutor):
             vllm_xargs={"pinned": pin},
             chat_template_kwargs={"enable_thinking": False},
         )
-        if structured_outputs is not None:
-            request_args["structured_outputs"] = structured_outputs
-        request_args.update(sampling_overrides or {})
-        return ChatCompletionRequest(**request_args)
 
 
     def _build_request(self, prompt, max_tokens, pin, priority):
@@ -100,41 +61,16 @@ class VLLMExecutor(LLMExecutor):
         prompt,
         max_tokens: int,
         pin: bool = False,
-        priority: int = 0,
-        structured_outputs: dict | None = None,
-        sampling_overrides: dict | None = None,
+        priority: int = 0
     ) -> CompletionResult:
         llm_func = self.complete if type(prompt) is str else self.chatcomplete
-        # structured_outputs / sampling_overrides are only implemented for
-        # chat prompts; they're passed only when set, so existing callers
-        # (and string prompts) go through exactly as before.
-        extra = {}
-        if structured_outputs is not None:
-            extra["structured_outputs"] = structured_outputs
-        if sampling_overrides:
-            extra["sampling_overrides"] = sampling_overrides
-        # Every operator's LLM calls go through here, so this is where each
-        # call is measured: its duration and token counts, recorded under the
-        # operator and query running in this asyncio task
-        # (execution/query_stats.py; BLOCK_OPERATORS.md
-        #  §9). Outside a query (no
-        # QueryStats in the context) nothing is recorded. A call that raises
-        # isn't recorded; the error fails the query anyway.
-        started = time.monotonic()
-        result = await llm_func(
+        return await llm_func(
             raw_request=raw_request,
             prompt=prompt,
             max_tokens=max_tokens,
             pin=pin,
             priority=priority,
-            **extra,
         )
-        stats = query_stats.current_query()
-        if stats is not None:
-            stats.record_call(
-                query_stats.current_op_label(), started, time.monotonic(), result
-            )
-        return result
 
 
     async def chatcomplete(
@@ -143,18 +79,9 @@ class VLLMExecutor(LLMExecutor):
         prompt,
         max_tokens: int,
         pin: bool = False,
-        priority: int = 0,
-        structured_outputs: dict | None = None,
-        sampling_overrides: dict | None = None,
+        priority: int = 0
     ) -> CompletionResult:
-        req = self._build_chat_request(
-            prompt,
-            max_tokens,
-            pin,
-            priority,
-            structured_outputs=structured_outputs,
-            sampling_overrides=sampling_overrides,
-        )
+        req = self._build_chat_request(prompt, max_tokens, pin, priority)
         prompt_items = len(prompt) if isinstance(prompt, list) else 1
         self._log(
             "[vllm-exec] "
@@ -195,8 +122,7 @@ class VLLMExecutor(LLMExecutor):
         return CompletionResult(
             text=data['choices'][0]['message']['content'],
             request_id=request_id,
-            finish_reason=data["choices"][0].get("finish_reason", ""),
-            **_usage_fields(data),
+            finish_reason=data["choices"][0].get("finish_reason", "")
         )
 
 
@@ -251,7 +177,6 @@ class VLLMExecutor(LLMExecutor):
             text=data["choices"][0]["text"],
             request_id=request_id,
             finish_reason=data["choices"][0].get("finish_reason", ""),
-            **_usage_fields(data),
         )
 
     async def unpin(self, raw_request: Request, request_id: str):
